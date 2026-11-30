@@ -2,6 +2,7 @@ using System.Buffers.Text;
 using System.Diagnostics;
 using System.Globalization;
 using System.Net.Sockets;
+using System.Runtime.Versioning;
 using System.Text;
 
 namespace Electron2D;
@@ -25,6 +26,10 @@ internal sealed class SpeechDispatcherSpeech : INativeSpeech
     private NativeSpeechText? _text;
     private TTSVoice[]? _voices;
     private readonly record struct Reply(int Code, string[] Parts, string Reason, NativeSpeechEvent? Notification = null);
+
+    [SupportedOSPlatformGuard("linux")]
+    [SupportedOSPlatformGuard("freebsd")]
+    internal static bool IsSupported => OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid() || OperatingSystem.IsFreeBSD();
 
     internal SpeechDispatcherSpeech()
     {
@@ -67,22 +72,53 @@ internal sealed class SpeechDispatcherSpeech : INativeSpeech
         try { return Open(address); }
         catch (Exception first) when (first is SocketException or IOException or OperationCanceledException)
         {
-            if (address.Kind == "inet_socket" && address.Host is not ("127.0.0.1" or "localhost")) throw new NotSupportedException("The configured remote speech service is unavailable.", first);
-            try
+            return ConnectWithAutospawn(address, first);
+        }
+    }
+
+    private static Socket ConnectWithAutospawn((string Kind, string Host, int Port) address, Exception first)
+    {
+        if (!IsSupported)
+        {
+            throw new NotSupportedException("Speech Dispatcher autospawn requires Linux or FreeBSD.", first);
+        }
+
+        if (address.Kind == "inet_socket" && address.Host is not ("127.0.0.1" or "localhost"))
+        {
+            throw new NotSupportedException("The configured remote speech service is unavailable.", first);
+        }
+
+        try
+        {
+            var start = new ProcessStartInfo("speech-dispatcher") { UseShellExecute = false, CreateNoWindow = true };
+            start.ArgumentList.Add("--spawn");
+            start.ArgumentList.Add("--communication-method");
+            start.ArgumentList.Add(address.Kind);
+            start.ArgumentList.Add(address.Kind == "unix_socket" ? "--socket-path" : "--port");
+            start.ArgumentList.Add(address.Kind == "unix_socket" ? address.Host : address.Port.ToString(CultureInfo.InvariantCulture));
+
+            using var process = Process.Start(start);
+            if (process is null || !process.WaitForExit(10000))
             {
-                var start = new ProcessStartInfo("speech-dispatcher") { UseShellExecute = false, CreateNoWindow = true };
-                foreach (var value in new[] { "--spawn", "--communication-method", address.Kind, address.Kind == "unix_socket" ? "--socket-path" : "--port", address.Kind == "unix_socket" ? address.Host : address.Port.ToString(CultureInfo.InvariantCulture) }) start.ArgumentList.Add(value);
-                using var process = Process.Start(start);
-                if (process is null || !process.WaitForExit(10000))
+                if (process is not null && !process.HasExited)
                 {
-                    if (process is not null && !process.HasExited) { process.Kill(); process.WaitForExit(10000); }
-                    throw new NotSupportedException("Speech Dispatcher autospawn did not complete.");
+                    process.Kill();
+                    process.WaitForExit(10000);
                 }
-                if (process.ExitCode != 0) throw new NotSupportedException("Speech Dispatcher autospawn is disabled or unavailable.");
-                return Open(address);
+
+                throw new NotSupportedException("Speech Dispatcher autospawn did not complete.");
             }
-            catch (Exception error) when (error is System.ComponentModel.Win32Exception or SocketException or IOException or OperationCanceledException or NotSupportedException or InvalidOperationException)
-            { throw new NotSupportedException("The system Speech Dispatcher service is unavailable.", error); }
+
+            if (process.ExitCode != 0)
+            {
+                throw new NotSupportedException("Speech Dispatcher autospawn is disabled or unavailable.");
+            }
+
+            return Open(address);
+        }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or SocketException or IOException or OperationCanceledException or NotSupportedException or InvalidOperationException)
+        {
+            throw new NotSupportedException("The system Speech Dispatcher service is unavailable.", error);
         }
     }
     private static Socket Open((string Kind, string Host, int Port) address)

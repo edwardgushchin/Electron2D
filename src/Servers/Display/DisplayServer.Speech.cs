@@ -117,7 +117,11 @@ public sealed partial class DisplayServer
     private void EnsureTTSOwner() { EnsureOwner(); if (_retiringNativeWindow) throw new InvalidOperationException("The speech owner is retiring."); }
     private INativeSpeech? GetTTSBackend()
     {
-        EnsureTTSOwner(); if (!_speechEnabled || !(OperatingSystem.IsWindows() || OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid() || OperatingSystem.IsFreeBSD()) || _speechUnavailable) return null;
+        EnsureTTSOwner();
+        if (!_speechEnabled || _speechUnavailable || !(OperatingSystem.IsWindows() || SpeechDispatcherSpeech.IsSupported))
+        {
+            return null;
+        }
         if (_speech is not null) return _speech.IsAvailable ? _speech : null;
         try { return _speech = OperatingSystem.IsWindows() ? new WindowsSpeech() : new SpeechDispatcherSpeech(); }
         catch (NotSupportedException) { _speechUnavailable = true; return null; }
