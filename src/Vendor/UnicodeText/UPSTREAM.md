@@ -1,8 +1,8 @@
 # Unicode text algorithm source
 
 This directory contains the bounded Unicode runtime dependency closure from
-[Avalonia 12.1.6](https://github.com/AvaloniaUI/Avalonia/tree/cf8e564674700348947e93ab19105f27afe859a9),
-commit `cf8e564674700348947e93ab19105f27afe859a9`, with Unicode Character Database
+[Avalonia 12.2.0](https://github.com/AvaloniaUI/Avalonia/tree/5d9e6d1b0e87337f74f233bead580db186412357),
+commit `5d9e6d1b0e87337f74f233bead580db186412357`, with Unicode Character Database
 **17.0.0** tables. It compiles internally into `Electron2D.dll`. No Avalonia
 assembly, UI, renderer, dependency package or native library is included.
 
@@ -17,13 +17,15 @@ are excluded. `UnicodeTrieBuilder.Constants.cs` is retained because trie lookup 
 those layout constants.
 
 The SHA-256 values below cover the compressed GitHub source archives for the
-two exact revisions. All 36 selected archive members per revision matched the
-individual files served by GitHub, including the license.
+exact revisions. The 37 selected 12.2.0 archive members match the individual
+files served by GitHub, including the license. GitHub marks the tagged commit
+signature as verified. The manifest records the current archive URL and digest.
 
 | Release and source archive | SHA-256 |
 | --- | --- |
 | [12.1.3 tar.gz](https://codeload.github.com/AvaloniaUI/Avalonia/tar.gz/8eeda4f6f546165b3f72e63c9f42247abb306905) | `9109d00f8cfb7d38962d66ff1eb55fce8b144162111239f8f4f5d57dd91d6fcb` |
 | [12.1.6 tar.gz](https://codeload.github.com/AvaloniaUI/Avalonia/tar.gz/cf8e564674700348947e93ab19105f27afe859a9) | `7df88dd44b1abdcb825e1b044ed28ca021f0379ad468dda07b6cba7b259ebdfc` |
+| [12.2.0 tar.gz](https://codeload.github.com/AvaloniaUI/Avalonia/tar.gz/5d9e6d1b0e87337f74f233bead580db186412357) | `d94c6de1e0feb292fe53a48e58982a3c638d44b2a29dad938a98587efe51294c` |
 
 ## Mechanical adaptations
 
@@ -49,12 +51,17 @@ Pass the generated full fixture as the next argument to execute the full corpus.
 
 ## Engine entry points and verified integration
 
-The upgrade changes three imported files: `BiDiAlgorithm.cs` tracks the
-preceding strong class in one pass for W2, `BiDiData.cs` re-detects embedding
-and isolate flags after reset, and `LineBreakEnumerator.cs` adds an optional
-scan limit. Electron2D uses the original unbounded constructor. The Unicode 17
-tables, script data, grapheme code and imported licenses have identical upstream
-bytes in both releases.
+`Segmentation.trie.cs` replaces `GraphemeBreak.trie.cs` and holds grapheme,
+Indic conjunct, line, word and sentence classes plus emoji and
+default-ignorable flags.
+`UnicodeData.trie.cs` now stores general category, script and script-extension
+indices. The separate bidi, East Asian width and script extension tables retain
+their previous bytes.
+The word and line enumerators use the updated classifications. The shared trie includes
+sentence data and the upstream lookup requires `SentenceBreakClass`. The
+sentence enumerator and segment type stay outside the imported subset.
+The managed corpus exercises the unbounded line enumerator. The layout still
+uses private ICU for dictionary word and locale-aware line boundaries. The Unicode version remains 17.0.0.
 
 Use the engine-owned `TextBIDI.Resolve` integration for bidi levels. It calls
 the full overload with unknown hints. The upstream `SetPairedBracketDirection`
@@ -71,11 +78,10 @@ does not change unrelated classes across embedding/isolate boundaries.
 
 `UnicodeTextTests` verifies all 766 grapheme, 1,944 word-break and 19,338 line-break cases, plus a
 deterministic bounded sample of 2,044 bidi-character cases and 3,262 bidi-class/direction
-cases. Its optional fixture-path argument runs the full official corpus. Full update-time
-verification passed all 91,707 bidi-character cases and 770,241 bidi-class/direction cases
-with unchanged expected levels and visual order. Warm reusable bidi/grapheme/word/line-break
-processing passed a 64+64-cycle zero-managed-allocation check. This is algorithm evidence,
-not native glyph shaping, font, Label, renderer or platform acceptance.
+cases. Its optional fixture-path argument runs the full official corpus. The full corpus contains 91,707
+bidi-character cases and 770,241 bidi-class/direction cases with expected levels and visual order. The suite also checks zero managed allocations
+across 64 measured cycles after 64 warm-up cycles for reusable bidi, grapheme, word and
+line-break processing. Native text and platform publish checks run separately.
 
 Grapheme and line-break positions are UTF-16 code-unit offsets. Word segments expose both UTF-16 and scalar offsets/lengths. Bidi levels use logical
 Unicode-scalar indices. Layout code must map these units explicitly. Shaping, bidi line
