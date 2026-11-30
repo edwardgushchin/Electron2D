@@ -6,12 +6,21 @@ namespace Electron2D;
 public sealed partial class Image
 {
     private static readonly EXR.ReaderOptions EXRReadOptions = new(new EXR.ReaderLimits(
-        maximumParts: 1, maximumChannelsPerPart: 1024, maximumDimension: MaxWidth,
-        maximumCompressedBlockByteCount: MaximumEncodedBytes, maximumUncompressedBlockByteCount: MaximumEncodedBytes,
-        maximumMaterializedByteCount: MaximumEncodedBytes));
+        maximumParts: 1,
+        maximumChannelsPerPart: 1024,
+        maximumDimension: MaxWidth,
+        maximumCompressedBlockByteCount: MaximumEncodedBytes,
+        maximumUncompressedBlockByteCount: MaximumEncodedBytes,
+        maximumMaterializedByteCount: MaximumEncodedBytes,
+        maximumFileByteCount: MaximumEncodedBytes));
     private static readonly EXR.WriterOptions EXRWriteOptions = new(new EXR.WriterLimits(
-        maximumParts: 1, maximumChannelsPerPart: 4, maximumDimension: MaxWidth,
-        maximumUncompressedBlockByteCount: MaximumEncodedBytes, maximumEncodedBlockByteCount: MaximumEncodedBytes));
+        maximumParts: 1,
+        maximumChannelsPerPart: 4,
+        maximumDimension: MaxWidth,
+        maximumUncompressedBlockByteCount: MaximumEncodedBytes,
+        maximumEncodedBlockByteCount: MaximumEncodedBytes,
+        maximumFileByteCount: MaximumEncodedBytes,
+        maximumMaterializedByteCount: MaximumEncodedBytes));
 
     /// <summary>Replaces this image with the base level of a flat OpenEXR image.</summary>
     /// <param name="buffer">Encoded EXR bytes, copied before parsing, at most 64 MiB.</param>
@@ -24,15 +33,42 @@ public sealed partial class Image
     /// <exception cref="ObjectDisposedException">The image is disposed.</exception>
     public void LoadEXRFromBuffer(ReadOnlySpan<byte> buffer)
     {
-        ThrowIfDisposed(); CheckEncodedLength(buffer.Length);
+        ThrowIfDisposed();
+        CheckEncodedLength(buffer.Length);
         var encoded = buffer.ToArray();
-        if (encoded.Length < 8) throw new InvalidDataException("The EXR header is truncated.");
+        if (encoded.Length < 8)
+        {
+            throw new InvalidDataException("The EXR header is truncated.");
+        }
+        var versionStatus = EXR.Exr.ParseEXRVersionFromMemory(encoded, out var version);
+        if (versionStatus != EXR.ExrResult.Success)
+        {
+            throw EXRReadFailure(versionStatus, null);
+        }
+        const uint multipartFlag = 1U << 12;
+
         using var reader = EXR.ExrReader.OpenMemory(encoded, EXRReadOptions);
         var parsed = reader.ParseHeader();
-        if (!parsed.IsSuccess) throw EXRReadFailure(parsed.Status, parsed.Error);
+        if ((version & multipartFlag) != 0)
+        {
+            // The part-count limit is reached only after the first header has been validated.
+            var reachedPartLimit = parsed.Status == EXR.ExrResult.LimitExceeded &&
+                parsed.Error is EXR.ReaderLimitExceededException { LimitName: nameof(EXR.ReaderLimits.MaximumParts) };
+            if (parsed.IsSuccess || reachedPartLimit)
+            {
+                throw new NotSupportedException("An Image requires a single flat EXR part.");
+            }
+        }
+
+        if (!parsed.IsSuccess)
+        {
+            throw EXRReadFailure(parsed.Status, parsed.Error);
+        }
         var header = reader.GetHeader(0);
-        if (header.IsDeep || (BinaryPrimitives.ReadUInt32LittleEndian(encoded.AsSpan(4)) & 0x1000) != 0)
+        if (header.IsDeep)
+        {
             throw new NotSupportedException("An Image requires a single flat EXR part.");
+        }
         if (header.DataWindow.Width > MaxWidth || header.DataWindow.Height > MaxHeight) throw new InvalidDataException("EXR dimensions exceed image limits.");
         var width = checked((int)header.DataWindow.Width); var height = checked((int)header.DataWindow.Height);
         var descriptions = header.Channels.ToDictionary(channel => channel.Name, StringComparer.Ordinal);

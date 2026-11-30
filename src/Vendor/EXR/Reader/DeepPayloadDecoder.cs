@@ -1,6 +1,5 @@
 #nullable disable warnings
 using System;
-using Electron2DCodecs.EXR.PortV1;
 using Electron2DCodecs.EXR.Codecs;
 
 namespace Electron2DCodecs.EXR
@@ -11,6 +10,7 @@ namespace Electron2DCodecs.EXR
             Compression compression,
             byte[] payload,
             int expectedSize,
+            CodecWorkspace workspace,
             out byte[] decoded)
         {
             decoded = Array.Empty<byte>();
@@ -19,10 +19,10 @@ namespace Electron2DCodecs.EXR
                 throw new ArgumentOutOfRangeException(nameof(expectedSize));
             }
 
+            if (compression != Compression.None && compression != Compression.RLE && compression != Compression.ZIPS)
+                return Unsupported($"Compression '{compression}' is not supported for deep payloads.");
             if (expectedSize == 0)
-            {
-                return null;
-            }
+                return payload.Length == 0 ? null : Corrupt("An empty deep block has unexpected sample data.");
 
             if (payload.Length == expectedSize)
             {
@@ -30,37 +30,17 @@ namespace Electron2DCodecs.EXR
                 return null;
             }
 
-            if (compression == Compression.None ||
-                compression == Compression.HTJ2K256 ||
-                compression == Compression.HTJ2K32)
+            if (compression == Compression.None)
             {
                 return Corrupt($"Compression '{compression}' cannot encode a non-raw deep payload.");
             }
 
-            if (compression != Compression.RLE &&
-                compression != Compression.ZIPS &&
-                compression != Compression.ZIP)
-            {
-                return Unsupported($"Compression '{compression}' is not permitted for compressed deep payloads.");
-            }
-
-            ResultCode result = ExrCompressionCodec.TryDecodeDeepPayload(
-                (CompressionType)(int)compression,
-                payload,
-                expectedSize,
-                out decoded);
-            if (result == ResultCode.Success && decoded.Length == expectedSize)
-            {
+            decoded = new byte[expectedSize];
+            ExrResult result = BlockCodec.DecodeDeep(compression, payload, decoded, workspace);
+            if (result == ExrResult.Success)
                 return null;
-            }
-
             decoded = Array.Empty<byte>();
-            if (result == ResultCode.UnsupportedFeature || result == ResultCode.UnsupportedFormat)
-            {
-                return Unsupported($"Compression '{compression}' is not supported for deep payloads.");
-            }
-
-            return Corrupt($"The compressed deep payload could not be decoded ({result}).");
+            return new ReaderResult(result, null, new InvalidDataException($"The compressed deep payload could not be decoded ({result})."));
         }
 
         private static ReaderResult Corrupt(string message)

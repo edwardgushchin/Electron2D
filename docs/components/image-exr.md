@@ -1,6 +1,6 @@
 # OpenEXR image I/O
 
-Last updated: 2026-10-14
+Last updated: 2026-11-30
 
 `Image.LoadEXRFromBuffer` and `.exr` file loading preserve flat HDR image channels and precision. `SaveEXRToBuffer(bool grayscale = false, bool colorImage = false, float maxLinearValue = -1f)` and `SaveEXR` encode the stable base level with lossless PIZ compression, independently of the renderer.
 
@@ -16,16 +16,20 @@ Metadata, materialized channel data, canonical float conversion and emitted byte
 
 ## Runtime and source ownership
 
-The private TinyEXR.NET codec at `b57d68083c443da538a71410ac181cd232127f0a` compiles into `Electron2D.dll`. Its source archive SHA-256 is `4071d5dc05448e0c613e6a13a4fe88564fcccc017264716181da324a7359a5a8`. The selected net8-compatible path uses the BCL, without a new native library or managed backend assembly.
+The private codec compiles TinyEXR.NET 1.3.0 into `Electron2D.dll`. [ADR 0012](../decisions/product.md#adr-0012) and the [source manifest](../../src/Vendor/EXR/manifest.json) pin the revision and archive. The .NET 10 build uses the modern BCL path. It adds no native library, NuGet dependency or second runtime assembly.
 
-`src/Vendor/EXR/manifest.json` retains original and adapted source fingerprints. Namespace/type visibility and warning directives are packaging adaptations. The private namespace sits outside the public namespace so original BCL roles cannot bind to engine types. Original MIT and underlying TinyEXR/OpenEXR BSD notices ship through `licence/`.
+The version 1.2.0 adapter already called `ExrReader` and `ExrFile.SaveToStream`, but their block operations delegated to PortV1. Version 1.3.0 removes PortV1, the legacy facade adapter and the legacy data types. The same engine call sites now reach the shared V3 codecs. The reader keeps stored channel types and the engine explicitly projects them to its Image formats. The engine applies the 64 MiB file and materialization limits to both reader and writer and keeps the independent Image storage and output checks. Each operation owns its workspace. The shared options do not lease a reusable `ExrContext`.
 
-The B44 raw-block fast path directly copies native small edge-tile fallbacks into the caller's buffer, avoiding temporary channel planes and codec work. The shared legacy block path handles the same case. This allocation/decoder correction is submitted in [TinyEXR.NET #6](https://github.com/ksgfk/TinyEXR.NET/pull/6), with 252 passing tests in each upstream target path. The writer also uses canonical raw fallbacks when B44 encoding is no smaller. Other algorithms remain unchanged.
+The import retains the private namespace, internal type visibility, nullable-warning directive and targeted CS1573 suppression in `Image.cs`. The private namespace preserves BCL name resolution. The import strips trailing whitespace and pins C# checkout bytes to LF so the source hash check also works on Windows. The [MIT license](../../licence/TinyEXR.NET-LICENSE.txt) and the [TinyEXR, OpenEXR and OpenJPH notices](../../licence/TinyEXR-BSD-LICENSE.txt) ship with the managed package.
+
+V3 keeps the [upstream B44/B44A edge-tile correction](https://github.com/ksgfk/TinyEXR.NET/pull/6). The reader copies a same-size raw block into the caller's buffer before codec staging. A local compatibility change also permits compressed B44/B44A chunks larger than the canonical sample data, such as a 14-byte B44 block for a 1×1 HALF tile. The chunk must fit the channel geometry and configured byte limit before allocation, and the decoder must consume its full payload. The writer still selects the raw row layout when compression is no smaller, including all-FLOAT blocks.
+
+Image checks the signature and version flags, then parses metadata with a one-part limit. A multipart header that parses successfully, or a multipart file that reaches the part-count limit after a valid first header, yields `NotSupportedException`. Truncation in the first header, including a file containing only the eight-byte prefix, yields `InvalidDataException`.
 
 ImageTexture and resource archives retain copied half/float Image data. The programmable GPU path samples float storage. The current Compatibility driver rejects float textures when it cannot retain their precision; callers may explicitly convert a copied image to RGBA8 to render its visible range. EXR encoding and decoding remain available for CPU authoring on either renderer. Rendered RGBA8 captures can save to half EXR and restore their visible bytes.
 
 ## Verification limits
 
-ImageEXRTests exercises all twelve save roles, raw and monochrome data, clamp options, nonfinite values, source/mip/event preservation, limits, malformed/unsupported/disposed inputs, concurrency, files and resources. The independent native OpenEXR oracle covers 192 combinations of precision, channel count, scanline/tile storage, compression and negative data-window origin. Independent OpenEXR also decodes all twelve saved role vectors exactly. Native tests exercise GPU sampling/capture, explicit Compatibility RGBA8 conversion and actual float-precision rejection/cleanup.
+ImageEXRTests exercises all twelve save roles, raw and monochrome data, clamp options, nonfinite values, source/mip/event preservation, limits, malformed/unsupported/disposed inputs, concurrency, files and resources. It checks B44/B44A HALF and all-FLOAT raw tiles, 14-byte and 3-byte compressed blocks, malformed payloads, and multipart rejection through the public API.
 
-These checks establish local Linux behavior. Foreign runtime execution, NativeAOT and actual HDR display output remain unverified under ADR 0021. Source integration and local package validation do not imply publication or owner acceptance.
+For 1.3.0 the managed suite and 192 independent OpenEXR 3.4.11 read vectors passed on Windows x64 and Linux x64 under WSL using the candidate NuGet assembly. The vectors cover precision, channel count, scanline and tiled storage, compression and negative data-window origin. OpenEXR decoded all twelve Windows save vectors exactly. The native GPU/Compatibility capture and precision-rejection tests remain available for platform qualification. Mobile and browser execution, native rendering and NativeAOT are outside the local 1.3.0 verification.

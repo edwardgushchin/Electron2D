@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using Electron2DCodecs.EXR.PortV1;
 using Electron2DCodecs.EXR.Codecs;
 using Electron2DCodecs.EXR.Format;
 using Electron2DCodecs.EXR.IO;
@@ -25,7 +24,8 @@ namespace Electron2DCodecs.EXR
         private readonly bool _forceMultipart;
         private readonly WriterLimits _limits;
         private readonly List<Header> _headers = new List<Header>();
-        private readonly WriterEncodeResources _encodeResources = new WriterEncodeResources();
+        private readonly CodecResources _encodeResources;
+        private readonly ExrContext? _context;
         private readonly SemaphoreSlim _operationGate = new SemaphoreSlim(1, 1);
         private readonly object _stateGate = new object();
 
@@ -52,6 +52,8 @@ namespace Electron2DCodecs.EXR
             _leaveOpen = options.LeaveOpen;
             _forceMultipart = options.ForceMultipart;
             _limits = options.Limits;
+            _context = options.Context;
+            _encodeResources = _context?.Acquire() ?? new CodecResources();
         }
 
         public WriterState State
@@ -1421,6 +1423,15 @@ namespace Electron2DCodecs.EXR
         private WriterResult? DrainOutput(PendingOutput output, ref long bytesWritten)
         {
             output.InvocationBytesWritten = 0;
+            if (_limits.MaximumFileByteCount != 0 &&
+                (output.AbsolutePosition > _limits.MaximumFileByteCount || output.Length > _limits.MaximumFileByteCount - output.AbsolutePosition))
+            {
+                WriterResult limit = new WriterResult(ExrResult.LimitExceeded, null,
+                    new WriterLimitExceededException(nameof(WriterLimits.MaximumFileByteCount),
+                        checked(output.AbsolutePosition + output.Length), _limits.MaximumFileByteCount));
+                lock (_stateGate) { _terminalResult = limit; _state = WriterState.Faulted; }
+                return limit;
+            }
             if (output.Offset == output.Length)
             {
                 return null;
@@ -1463,6 +1474,15 @@ namespace Electron2DCodecs.EXR
             CancellationToken cancellationToken)
         {
             output.InvocationBytesWritten = 0;
+            if (_limits.MaximumFileByteCount != 0 &&
+                (output.AbsolutePosition > _limits.MaximumFileByteCount || output.Length > _limits.MaximumFileByteCount - output.AbsolutePosition))
+            {
+                WriterResult limit = new WriterResult(ExrResult.LimitExceeded, null,
+                    new WriterLimitExceededException(nameof(WriterLimits.MaximumFileByteCount),
+                        checked(output.AbsolutePosition + output.Length), _limits.MaximumFileByteCount));
+                lock (_stateGate) { _terminalResult = limit; _state = WriterState.Faulted; }
+                return limit;
+            }
             if (output.Offset == output.Length)
             {
                 return null;
@@ -1733,7 +1753,8 @@ namespace Electron2DCodecs.EXR
             {
                 _disposed = true;
                 ReleasePendingBlock();
-                _encodeResources.Dispose();
+                if (_context == null) _encodeResources.Dispose();
+                else _context.Release();
                 _pending = null;
                 _state = WriterState.Disposed;
             }
@@ -1878,7 +1899,10 @@ namespace Electron2DCodecs.EXR
             public PendingOutput Output { get; }
 
             /// <summary>True when <see cref="PendingOutput.Data"/> was rented and must be returned after writing.</summary>
-            public bool PooledChunk { get; set; }
+            public bool PooledChunk
+            {
+                get; set;
+            }
         }
 
         private sealed class EndOperation
@@ -1890,9 +1914,15 @@ namespace Electron2DCodecs.EXR
 
             public PendingOutput[] Patches { get; }
 
-            public int PatchIndex { get; set; }
+            public int PatchIndex
+            {
+                get; set;
+            }
 
-            public bool EndPositionRestored { get; set; }
+            public bool EndPositionRestored
+            {
+                get; set;
+            }
         }
 
         private sealed class PendingOutput
@@ -1917,11 +1947,20 @@ namespace Electron2DCodecs.EXR
             /// <summary>The number of bytes to write, which can be shorter than <see cref="Data"/>.</summary>
             public int Length { get; }
 
-            public int Offset { get; set; }
+            public int Offset
+            {
+                get; set;
+            }
 
-            public bool SeekCompleted { get; set; }
+            public bool SeekCompleted
+            {
+                get; set;
+            }
 
-            public long InvocationBytesWritten { get; set; }
+            public long InvocationBytesWritten
+            {
+                get; set;
+            }
         }
     }
 }

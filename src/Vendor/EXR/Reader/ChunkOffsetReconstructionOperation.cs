@@ -50,7 +50,10 @@ namespace Electron2DCodecs.EXR
 
         public ReaderFileData SourceData => _sourceData;
 
-        public ReaderFileData? ReconstructedData { get; private set; }
+        public ReaderFileData? ReconstructedData
+        {
+            get; private set;
+        }
 
         public ReaderParserRequest GetNextRequest()
         {
@@ -136,8 +139,6 @@ namespace Electron2DCodecs.EXR
                             offsets,
                             sourcePart.Layout,
                             sourcePart.HeaderEnd,
-                            sourcePart.HasNameAttribute,
-                            sourcePart.HasTypeAttribute,
                             sourcePart.RawAttributes);
                     }
 
@@ -353,7 +354,7 @@ namespace Electron2DCodecs.EXR
         private static ReaderResult Limit(string name, long actual, long maximum)
         {
             return new ReaderResult(
-                ExrResult.Unsupported,
+                ExrResult.LimitExceeded,
                 null,
                 new ReaderLimitExceededException(name, actual, maximum));
         }

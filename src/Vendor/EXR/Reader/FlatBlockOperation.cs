@@ -2,7 +2,6 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
-using Electron2DCodecs.EXR.PortV1;
 using Electron2DCodecs.EXR.Codecs;
 
 namespace Electron2DCodecs.EXR
@@ -13,7 +12,7 @@ namespace Electron2DCodecs.EXR
         private readonly ReaderPartData _part;
         private readonly bool _multipart;
         private readonly ReaderLimits _limits;
-        private readonly ReaderDecodeResources _resources;
+        private readonly CodecResources _resources;
         private byte[] _chunkHeader;
         private int _chunkHeaderLength;
         private int _chunkHeaderOffset;
@@ -28,7 +27,7 @@ namespace Electron2DCodecs.EXR
             BlockInfo info,
             bool multipart,
             ReaderLimits limits,
-            ReaderDecodeResources resources)
+            CodecResources resources)
         {
             _part = part;
             _header = part.Header;
@@ -39,7 +38,10 @@ namespace Electron2DCodecs.EXR
             Reset(info);
         }
 
-        public BlockInfo Info { get; private set; }
+        public BlockInfo Info
+        {
+            get; private set;
+        }
 
         /// <summary>The part this operation is bound to; rebinding across parts requires a new operation.</summary>
         public ReaderPartData Part => _part;
@@ -215,14 +217,24 @@ namespace Electron2DCodecs.EXR
                 return Corrupt("An uncompressed EXR block does not match its canonical byte count.");
             }
 
-            if (_header.Compression != Compression.B44 &&
-                _header.Compression != Compression.B44A &&
-                _header.Compression != Compression.HTJ2K256 &&
-                _header.Compression != Compression.HTJ2K32 &&
-                packedSize > expectedSize)
+            long maximumPackedSize = expectedSize;
+            if (packedSize > expectedSize && _header.Compression is Compression.B44 or Compression.B44A)
             {
-                return Corrupt("A compressed EXR block is larger than its permitted raw fallback.");
+                maximumPackedSize = B44Codec.MaximumPackedByteCount(new CodecContext(_header.Channels, Info.Region));
             }
+            else if (!Info.IsTiled && _header.Compression is Compression.HTJ2K32 or Compression.HTJ2K256)
+            {
+                // Official scanline chunk leaders are bounded by a full nominal
+                // compression block, including the last partial block.
+                int rows = Format.ExrFormatParser.LinesPerBlock(_header.Compression);
+                maximumPackedSize = 0;
+                foreach (Channel channel in _header.Channels)
+                    maximumPackedSize = checked(maximumPackedSize +
+                        ModelValidation.CountSampleLocations(Info.Region.MinX, Info.Region.MaxX, channel.XSampling) *
+                        ((rows + (long)channel.YSampling - 1) / channel.YSampling) * ModelValidation.PixelTypeSize(channel.PixelType));
+            }
+            if (packedSize > maximumPackedSize || (packedSize == 0 && expectedSize != 0))
+                return Corrupt("A compressed EXR block exceeds its permitted chunk size.");
 
             long payloadEnd = checked(Info.FileOffset + _chunkHeaderLength + (long)packedSize);
             if (knownLength.HasValue && payloadEnd > knownLength.Value)
@@ -291,30 +303,18 @@ namespace Electron2DCodecs.EXR
                 return Unsupported($"Compression '{_header.Compression}' is not implemented by the managed block decoder.");
             }
 
-            ResultCode result = ExrCompressionCodec.TryDecodePayload(
-                (CompressionType)(int)_header.Compression,
-                _part.CodecChannels,
-                Info.Region.MinX,
-                Info.Region.MinY,
-                checked((int)Info.Region.Width),
-                checked((int)Info.Region.Height),
-                _payload!,
-                _payloadLength,
-                expectedSize,
-                _resources.CodecWorkspace,
-                out byte[] decoded,
-                out int decodedLength);
-            if (result == ResultCode.UnsupportedFeature || result == ResultCode.UnsupportedFormat)
+            ExrResult result = BlockCodec.Decode(
+                _header.Compression,
+                new CodecContext(_header.Channels, Info.Region),
+                _payload!.AsSpan(0, _payloadLength),
+                destination.Slice(0, expectedSize),
+                _resources.CodecWorkspace);
+            if (result != ExrResult.Success)
             {
-                return Unsupported($"Compression '{_header.Compression}' is not supported for this block layout.");
+                return new ReaderResult(result, null,
+                    new InvalidDataException($"The compressed EXR block could not be decoded ({result})."));
             }
 
-            if (result != ResultCode.Success || decodedLength != expectedSize)
-            {
-                return Corrupt($"The compressed EXR block could not be decoded ({result}).");
-            }
-
-            decoded.AsSpan(0, decodedLength).CopyTo(destination);
             return new ReaderResult(ExrResult.Success, null, null, expectedSize);
         }
 
@@ -338,7 +338,7 @@ namespace Electron2DCodecs.EXR
         private static ReaderResult Limit(string name, long actual, long maximum)
         {
             return new ReaderResult(
-                ExrResult.Unsupported,
+                ExrResult.LimitExceeded,
                 null,
                 new ReaderLimitExceededException(name, actual, maximum));
         }

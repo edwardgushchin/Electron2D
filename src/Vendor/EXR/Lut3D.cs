@@ -7,7 +7,7 @@ using System.Numerics;
 namespace Electron2DCodecs.EXR
 {
     /// <summary>
-    /// Owned baked 3D lookup table using TinyEXR's R-fastest sample layout.
+    /// Owned baked 3D lookup table using Electron2DCodecs.EXR's R-fastest sample layout.
     /// </summary>
     internal sealed class Lut3D
     {

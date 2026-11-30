@@ -1260,11 +1260,12 @@
             "src/Vendor/EXR/**"
           ],
           "copyright": [
-            "Copyright (c) 2014 - 2021, Syoyo Fujita and many contributors.\nAll rights reserved.",
-            "Copyright (c) 2002, Industrial Light & Magic, a division of Lucas\nDigital Ltd. LLC"
+            "Copyright (C) 2014 - Present, Syoyo Fujita and many contributors.",
+            "Copyright (c) Contributors to the OpenEXR Project. All rights reserved.",
+            "Copyright (c) 2019, Aous Naman\nCopyright (c) 2019, Kakadu Software Pty Ltd, Australia\nCopyright (c) 2019, The University of New South Wales, Sydney, Australia"
           ],
           "license": "TinyEXR-BSD-LICENSE.txt",
-          "sha256": "fd49903551f5332ef3af7d7fe04e11e664b0146f13736baed0f084be4d67dd41"
+          "sha256": "6786a1fb6103b02b7fbdc37c7296e9019bffc9e07157b59837614f9f2779e03c"
         },
         {
           "files": [

@@ -17,6 +17,7 @@ namespace Electron2DCodecs.EXR
         private int _sampleBlockIndex;
         private bool _materialized;
         private long _materializedByteCount;
+        private readonly long _materializedPrefix;
 
         private DeepReadOperation(
             FlatReadRequest request,
@@ -25,7 +26,7 @@ namespace Electron2DCodecs.EXR
             DeepReadTarget[] targets,
             DeepReadBlock[] blocks,
             bool isCompletePart,
-            long countByteCount)
+            long countByteCount, long materializedPrefix)
         {
             Request = request;
             _part = part;
@@ -34,6 +35,7 @@ namespace Electron2DCodecs.EXR
             _blocks = blocks;
             IsCompletePart = isCompletePart;
             _materializedByteCount = countByteCount;
+            _materializedPrefix = materializedPrefix;
         }
 
         public FlatReadRequest Request { get; }
@@ -57,7 +59,7 @@ namespace Electron2DCodecs.EXR
         public static DeepReadOperation Create(
             FlatReadRequest request,
             ReaderPartData part,
-            ReaderLimits limits)
+            ReaderLimits limits, long materializedPrefix = 0)
         {
             if (!part.Header.IsDeep)
             {
@@ -175,11 +177,11 @@ namespace Electron2DCodecs.EXR
                 }
 
                 countByteCount = checked(countByteCount + checked((long)pixelCount * sizeof(int)));
-                if (countByteCount > limits.MaximumMaterializedByteCount)
+                if (countByteCount > limits.MaximumMaterializedByteCount - materializedPrefix)
                 {
                     throw new ReaderLimitExceededException(
                         nameof(ReaderLimits.MaximumMaterializedByteCount),
-                        countByteCount,
+                        checked(materializedPrefix + countByteCount),
                         limits.MaximumMaterializedByteCount);
                 }
 
@@ -209,7 +211,7 @@ namespace Electron2DCodecs.EXR
                 targets,
                 blocks,
                 isCompletePart,
-                countByteCount);
+                countByteCount, materializedPrefix);
         }
 
         public Memory<int> GetCountDestination()
@@ -401,11 +403,11 @@ namespace Electron2DCodecs.EXR
 
                     targetByteCounts[channelIndex] = (int)byteCount;
                     materializedByteCount = checked(materializedByteCount + (long)byteCount);
-                    if (materializedByteCount > _limits.MaximumMaterializedByteCount)
+                    if (materializedByteCount > _limits.MaximumMaterializedByteCount - _materializedPrefix)
                     {
                         return Limit(
                             nameof(ReaderLimits.MaximumMaterializedByteCount),
-                            materializedByteCount,
+                            checked(_materializedPrefix + materializedByteCount),
                             _limits.MaximumMaterializedByteCount);
                     }
                 }
@@ -563,7 +565,7 @@ namespace Electron2DCodecs.EXR
         private static ReaderResult Limit(string name, long actual, long maximum)
         {
             return new ReaderResult(
-                ExrResult.Unsupported,
+                ExrResult.LimitExceeded,
                 null,
                 new ReaderLimitExceededException(name, actual, maximum));
         }

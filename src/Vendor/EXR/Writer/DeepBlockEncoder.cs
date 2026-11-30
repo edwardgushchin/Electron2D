@@ -2,7 +2,6 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
-using Electron2DCodecs.EXR.PortV1;
 using Electron2DCodecs.EXR.Codecs;
 
 namespace Electron2DCodecs.EXR
@@ -29,7 +28,7 @@ namespace Electron2DCodecs.EXR
             IReadOnlyList<ChannelBuffer> channels,
             bool multipart,
             WriterLimits limits,
-            ExrCompressionCodec.EncodeWorkspace workspace)
+            CodecWorkspace workspace)
         {
             if (!part.Header.IsDeep || !info.IsDeep)
             {
@@ -197,8 +196,8 @@ namespace Electron2DCodecs.EXR
                 part.Header.Compression == Compression.ZIPS ||
                 part.Header.Compression == Compression.ZIP)
             {
-                packedCounts = EncodeLegacyPayload(part.Header.Compression, countRaw, workspace);
-                packedSamples = EncodeLegacyPayload(part.Header.Compression, sampleRaw, workspace);
+                packedCounts = EncodePayload(part.Header.Compression, countRaw, workspace);
+                packedSamples = EncodePayload(part.Header.Compression, sampleRaw, workspace);
             }
 
             int chunkLength = checked(
@@ -241,28 +240,12 @@ namespace Electron2DCodecs.EXR
             return new DeepEncodedBlock(chunk, maximumSamplesPerPixel);
         }
 
-        private static byte[] EncodeLegacyPayload(
+        private static byte[] EncodePayload(
             Compression compression,
             byte[] raw,
-            ExrCompressionCodec.EncodeWorkspace workspace)
+            CodecWorkspace workspace)
         {
-            ResultCode result = ExrCompressionCodec.TryEncodeDeepPayload(
-                (CompressionType)(int)compression,
-                raw,
-                workspace,
-                out byte[] payload);
-            switch (result)
-            {
-                case ResultCode.Success:
-                    return payload;
-                case ResultCode.DataTooLarge:
-                    throw Unsupported("The deep payload is too large for the selected compression codec.");
-                case ResultCode.UnsupportedFeature:
-                case ResultCode.UnsupportedFormat:
-                    throw Unsupported($"Compression '{compression}' is not supported for deep payloads.");
-                default:
-                    throw Invalid($"The selected deep compression codec rejected the payload ({result}).");
-            }
+            return BlockCodec.EncodeDeep(compression, raw, workspace);
         }
 
         private static void WriteInt32(byte[] destination, ref int offset, int value)
@@ -282,7 +265,7 @@ namespace Electron2DCodecs.EXR
             if (actual > maximum)
             {
                 throw new WriterPlanException(
-                    ExrResult.Unsupported,
+                    ExrResult.LimitExceeded,
                     $"Writer limit '{name}' was exceeded.",
                     new WriterLimitExceededException(name, actual, maximum));
             }

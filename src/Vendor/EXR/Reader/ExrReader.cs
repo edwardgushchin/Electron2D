@@ -23,7 +23,8 @@ namespace Electron2DCodecs.EXR
         private readonly ReaderParser _parser;
         private readonly SemaphoreSlim _operationGate = new SemaphoreSlim(1, 1);
         private readonly object _stateGate = new object();
-        private readonly ReaderDecodeResources _decodeResources = new ReaderDecodeResources();
+        private readonly CodecResources _decodeResources;
+        private readonly ExrContext? _context;
 
         private ReaderState _state = ReaderState.Created;
         private DataRange? _pending;
@@ -50,6 +51,8 @@ namespace Electron2DCodecs.EXR
             _leaveOpen = options.LeaveOpen;
             _limits = options.Limits;
             _parser = new ReaderParser(options.Limits);
+            _context = options.Context;
+            _decodeResources = _context?.Acquire() ?? new CodecResources();
         }
 
         public ReaderState State
@@ -77,6 +80,9 @@ namespace Electron2DCodecs.EXR
                 }
             }
         }
+
+        internal long MaterializedPrefixByteCount { get; set; }
+        internal ReaderLimits Limits => _limits;
 
         public int NumParts => GetReadyData().Parts.Length;
 
@@ -149,12 +155,14 @@ namespace Electron2DCodecs.EXR
                 }
 
                 SetParserState();
-                for (;;)
+                for (; ; )
                 {
                     ReaderParserRequest request = _parser.GetNextRequest();
                     DataTransferResult transfer;
                     try
                     {
+                        ReaderResult? fileLimit = CheckFileRange(request.Offset, request.Length);
+                        if (fileLimit.HasValue) return fileLimit.Value;
                         transfer = _syncSource.ReadExactly(request.Offset, request.Span);
                     }
                     catch (ObjectDisposedException exception)
@@ -215,12 +223,14 @@ namespace Electron2DCodecs.EXR
                 }
 
                 SetParserState();
-                for (;;)
+                for (; ; )
                 {
                     ReaderParserRequest request = _parser.GetNextRequest();
                     DataTransferResult transfer;
                     try
                     {
+                        ReaderResult? fileLimit = CheckFileRange(request.Offset, request.Length);
+                        if (fileLimit.HasValue) return fileLimit.Value;
                         transfer = await _asyncSource.ReadExactlyAsync(
                             request.Offset,
                             request.Memory,
@@ -287,22 +297,6 @@ namespace Electron2DCodecs.EXR
         internal long GetHeaderEndOffset(int partIndex)
         {
             return GetPartData(partIndex).HeaderEnd;
-        }
-
-        internal bool HasHeaderAttribute(int partIndex, string name)
-        {
-            if (name == null)
-            {
-                throw new ArgumentNullException(nameof(name));
-            }
-
-            ReaderPartData part = GetPartData(partIndex);
-            return name switch
-            {
-                "name" => part.HasNameAttribute,
-                "type" => part.HasTypeAttribute,
-                _ => false,
-            };
         }
 
         internal IReadOnlyList<HeaderAttribute> GetRawHeaderAttributes(int partIndex)
@@ -712,6 +706,19 @@ namespace Electron2DCodecs.EXR
             }
         }
 
+        private ReaderResult FileLimit(long actual) => Terminal(new ReaderResult(
+            ExrResult.LimitExceeded, null, new ReaderLimitExceededException(
+                nameof(ReaderLimits.MaximumFileByteCount), actual, _limits.MaximumFileByteCount)));
+
+        private ReaderResult? CheckFileRange(long offset, long length)
+        {
+            long maximum = _limits.MaximumFileByteCount;
+            if (maximum == 0) return null;
+            if (offset > maximum || length > maximum - offset)
+                return FileLimit(offset > long.MaxValue - length ? long.MaxValue : offset + length);
+            return null;
+        }
+
         private ReaderResult? TryGetKnownLength(out long? knownLength)
         {
             knownLength = null;
@@ -764,9 +771,7 @@ namespace Electron2DCodecs.EXR
 
                     return new ReaderResult(ExrResult.WouldBlock, transfer.PendingRange, null);
                 case DataTransferStatus.EndOfSource:
-                    ExrResult eofResult = _parser.State == ReaderState.ReadingPrefix
-                        ? ExrResult.InvalidFile
-                        : ExrResult.Corrupt;
+                    ExrResult eofResult = ExrResult.InvalidFile;
                     return Terminal(new ReaderResult(
                         eofResult,
                         null,
@@ -810,7 +815,7 @@ namespace Electron2DCodecs.EXR
             {
                 _terminalResult = result;
                 _pending = null;
-                if (result.Status == ExrResult.Corrupt)
+                if (result.Status == ExrResult.Corrupt || (result.Status == ExrResult.InvalidFile && _parser.State != ReaderState.ReadingPrefix))
                 {
                     _state = ReaderState.Faulted;
                 }
@@ -910,7 +915,8 @@ namespace Electron2DCodecs.EXR
                 _disposed = true;
                 _offsetReconstruction = null;
                 ReleaseBlockOperation();
-                _decodeResources.Dispose();
+                if (_context == null) _decodeResources.Dispose();
+                else _context.Release();
                 _deepBlockOperation = null;
                 _flatReadOperation = null;
                 _deepReadOperation = null;
@@ -1028,7 +1034,7 @@ namespace Electron2DCodecs.EXR
                 return FinishFlatRead(setup.Value, value: null);
             }
 
-            for (;;)
+            for (; ; )
             {
                 Memory<byte> canonical;
                 try
@@ -1080,7 +1086,7 @@ namespace Electron2DCodecs.EXR
                 return FinishFlatRead(setup.Value, value: null);
             }
 
-            for (;;)
+            for (; ; )
             {
                 Memory<byte> canonical;
                 try
@@ -1420,7 +1426,7 @@ namespace Electron2DCodecs.EXR
                 operation = DeepReadOperation.Create(
                     request,
                     data.Parts[request.PartIndex],
-                    _limits);
+                    _limits, MaterializedPrefixByteCount);
                 _deepReadOperation = operation;
                 _deepBlockOperation = null;
                 ClearPending();
@@ -1429,7 +1435,7 @@ namespace Electron2DCodecs.EXR
             catch (ReaderLimitExceededException exception)
             {
                 operation = null;
-                return new ReaderResult(ExrResult.Unsupported, null, exception);
+                return new ReaderResult(ExrResult.LimitExceeded, null, exception);
             }
             catch (NotSupportedException exception)
             {
@@ -1513,7 +1519,7 @@ namespace Electron2DCodecs.EXR
                 operation = FlatReadOperation.Create(
                     request,
                     data.Parts[request.PartIndex],
-                    _limits);
+                    _limits, MaterializedPrefixByteCount);
                 _flatReadOperation = operation;
                 ClearPending();
                 return null;
@@ -1521,7 +1527,7 @@ namespace Electron2DCodecs.EXR
             catch (ReaderLimitExceededException exception)
             {
                 operation = null;
-                return new ReaderResult(ExrResult.Unsupported, null, exception);
+                return new ReaderResult(ExrResult.LimitExceeded, null, exception);
             }
             catch (NotSupportedException exception)
             {
@@ -1648,7 +1654,7 @@ namespace Electron2DCodecs.EXR
                 return lengthFailure.Value;
             }
 
-            for (;;)
+            for (; ; )
             {
                 ReaderParserRequest request;
                 bool reconstructing = operation == null;
@@ -1694,6 +1700,8 @@ namespace Electron2DCodecs.EXR
                 DataTransferResult transfer;
                 try
                 {
+                    ReaderResult? fileLimit = CheckFileRange(request.Offset, request.Length);
+                    if (fileLimit.HasValue) return fileLimit.Value;
                     transfer = _syncSource!.ReadExactly(request.Offset, request.Span);
                 }
                 catch (ObjectDisposedException exception)
@@ -1746,7 +1754,7 @@ namespace Electron2DCodecs.EXR
                 return lengthFailure.Value;
             }
 
-            for (;;)
+            for (; ; )
             {
                 ReaderParserRequest request;
                 bool reconstructing = operation == null;
@@ -1792,6 +1800,8 @@ namespace Electron2DCodecs.EXR
                 DataTransferResult transfer;
                 try
                 {
+                    ReaderResult? fileLimit = CheckFileRange(request.Offset, request.Length);
+                    if (fileLimit.HasValue) return fileLimit.Value;
                     transfer = await _asyncSource!.ReadExactlyAsync(
                         request.Offset,
                         request.Memory,
@@ -1846,7 +1856,7 @@ namespace Electron2DCodecs.EXR
                 return preparation.Value;
             }
 
-            for (;;)
+            for (; ; )
             {
                 ReaderResult? completion = AdvanceDeepSamplesOperation(operation, destinations);
                 if (completion.HasValue)
@@ -1858,6 +1868,8 @@ namespace Electron2DCodecs.EXR
                 DataTransferResult transfer;
                 try
                 {
+                    ReaderResult? fileLimit = CheckFileRange(request.Offset, request.Length);
+                    if (fileLimit.HasValue) return fileLimit.Value;
                     transfer = _syncSource!.ReadExactly(request.Offset, request.Span);
                 }
                 catch (ObjectDisposedException exception)
@@ -1897,7 +1909,7 @@ namespace Electron2DCodecs.EXR
                 return preparation.Value;
             }
 
-            for (;;)
+            for (; ; )
             {
                 ReaderResult? completion = AdvanceDeepSamplesOperation(operation, destinations);
                 if (completion.HasValue)
@@ -1909,6 +1921,8 @@ namespace Electron2DCodecs.EXR
                 DataTransferResult transfer;
                 try
                 {
+                    ReaderResult? fileLimit = CheckFileRange(request.Offset, request.Length);
+                    if (fileLimit.HasValue) return fileLimit.Value;
                     transfer = await _asyncSource!.ReadExactlyAsync(
                         request.Offset,
                         request.Memory,
@@ -1972,7 +1986,7 @@ namespace Electron2DCodecs.EXR
             {
                 operation = null;
                 return new ReaderResult(
-                    ExrResult.Unsupported,
+                    ExrResult.LimitExceeded,
                     null,
                     new ReaderLimitExceededException(
                         nameof(ReaderLimits.MaximumUncompressedBlockByteCount),
@@ -2022,7 +2036,8 @@ namespace Electron2DCodecs.EXR
                         part.Header,
                         info,
                         data.Multipart,
-                        _limits);
+                        _limits,
+                        _decodeResources.CodecWorkspace);
                 }
                 catch (OutOfMemoryException exception)
                 {
@@ -2254,7 +2269,7 @@ namespace Electron2DCodecs.EXR
                 return lengthFailure.Value;
             }
 
-            for (;;)
+            for (; ; )
             {
                 ReaderParserRequest request;
                 bool reconstructing = operation == null;
@@ -2300,6 +2315,8 @@ namespace Electron2DCodecs.EXR
                 DataTransferResult transfer;
                 try
                 {
+                    ReaderResult? fileLimit = CheckFileRange(request.Offset, request.Length);
+                    if (fileLimit.HasValue) return fileLimit.Value;
                     transfer = _syncSource!.ReadExactly(request.Offset, request.Span);
                 }
                 catch (ObjectDisposedException exception)
@@ -2352,7 +2369,7 @@ namespace Electron2DCodecs.EXR
                 return lengthFailure.Value;
             }
 
-            for (;;)
+            for (; ; )
             {
                 ReaderParserRequest request;
                 bool reconstructing = operation == null;
@@ -2398,6 +2415,8 @@ namespace Electron2DCodecs.EXR
                 DataTransferResult transfer;
                 try
                 {
+                    ReaderResult? fileLimit = CheckFileRange(request.Offset, request.Length);
+                    if (fileLimit.HasValue) return fileLimit.Value;
                     transfer = await _asyncSource!.ReadExactlyAsync(
                         request.Offset,
                         request.Memory,
@@ -2492,7 +2511,7 @@ namespace Electron2DCodecs.EXR
             {
                 operation = null;
                 return new ReaderResult(
-                    ExrResult.Unsupported,
+                    ExrResult.LimitExceeded,
                     null,
                     new ReaderLimitExceededException(
                         nameof(ReaderLimits.MaximumUncompressedBlockByteCount),
@@ -2505,7 +2524,7 @@ namespace Electron2DCodecs.EXR
             {
                 operation = null;
                 return new ReaderResult(
-                    ExrResult.Unsupported,
+                    ExrResult.LimitExceeded,
                     null,
                     new ReaderLimitExceededException(
                         nameof(ReaderLimits.MaximumUncompressedBlockByteCount),

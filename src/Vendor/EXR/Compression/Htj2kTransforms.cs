@@ -12,7 +12,7 @@ namespace Electron2DCodecs.EXR.Codecs
         /// A private array pool for one HTJ2K encode or decode operation.
         /// </summary>
         /// <remarks>
-        /// Electron2DCodecs.EXR.NET never uses <see cref="ArrayPool{T}.Shared"/>. Each HTJ2K operation creates its own pool with
+        /// TinyEXR.NET never uses <see cref="ArrayPool{T}.Shared"/>. Each HTJ2K operation creates its own pool with
         /// <see cref="ArrayPool{T}.Create()"/> and drops it when the operation ends, so the codec neither retains
         /// buffers in process-wide state nor competes with host application code for shared pool buckets.
         /// </remarks>
@@ -33,6 +33,9 @@ namespace Electron2DCodecs.EXR.Codecs
                 ArrayPool<long>.Create(MaximumInt64Length, MaximumArraysPerBucket);
             private ArrayPool<byte>? _bytePool =
                 ArrayPool<byte>.Create(MaximumByteLength, MaximumArraysPerBucket);
+
+            private CodeBlockDecodeWorkspace? _decodeWorkspace;
+            internal CodeBlockDecodeWorkspace DecodeWorkspace => _decodeWorkspace ??= new CodeBlockDecodeWorkspace();
 
             public long[] RentInt64(int minimumLength)
             {
@@ -73,6 +76,7 @@ namespace Electron2DCodecs.EXR.Codecs
                 // Drop both pools so every retained array becomes collectable immediately.
                 _int64Pool = null;
                 _bytePool = null;
+                _decodeWorkspace = null;
             }
         }
 
@@ -221,6 +225,12 @@ namespace Electron2DCodecs.EXR.Codecs
                 Require(nlt == 0 || nlt == 3, "A JPEG 2000 component has an invalid nonlinear transform.");
                 if (nlt != 3)
                 {
+                    if ((profile.Ssiz[component] & 0x80) == 0)
+                    {
+                        long levelShift = 1L << (profile.Ssiz[component] & 0x7f);
+                        Span<long> unsigned = planes[component].Data.AsSpan(0, planes[component].ElementCount);
+                        for (int i = 0; i < unsigned.Length; i++) unsigned[i] += levelShift;
+                    }
                     continue;
                 }
 

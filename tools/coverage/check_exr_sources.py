@@ -7,8 +7,9 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[2]
 vendor = root / "src/Vendor/EXR"
 manifest = json.loads((vendor / "manifest.json").read_text())
-assert manifest["commit"] == "b57d68083c443da538a71410ac181cd232127f0a"
-assert manifest["archive_sha256"] == "4071d5dc05448e0c613e6a13a4fe88564fcccc017264716181da324a7359a5a8"
+assert manifest["version"] == "1.3.0"
+assert manifest["commit"] == "9ff12fa64b8646402d4d76e2dacb1f6049a9c268"
+assert manifest["archive_sha256"] == "d0c9cc1e9d22bfa534c9d7f85626ab08d1b24217b7e2b8e5c67d0379f27c9494"
 actual = {p.relative_to(vendor).as_posix() for p in vendor.rglob("*.cs")}
 assert actual == set(manifest["files"]) == set(manifest["original"])
 for name, digest in manifest["files"].items():
