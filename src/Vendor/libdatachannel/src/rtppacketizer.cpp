@@ -9,6 +9,7 @@
 #if RTC_ENABLE_MEDIA
 
 #include "rtppacketizer.hpp"
+#include "video_layers_allocation.hpp"
 
 #include <cmath>
 #include <cstring>
@@ -24,16 +25,29 @@ std::vector<binary> RtpPacketizer::fragment(binary data) {
 	return {std::move(data)};
 }
 
-message_ptr RtpPacketizer::packetize(const binary &payload, bool mark) {
+message_ptr RtpPacketizer::packetize(const binary &payload, bool mark, shared_ptr<FrameInfo> frameInfo) {
 	size_t rtpExtHeaderSize = 0;
 	bool twoByteHeader = false;
 
 	const bool setVideoRotation =
 	    (rtpConfig->videoOrientationId != 0) && mark && (rtpConfig->videoOrientation != 0);
 
+	const bool setAbsCaptureTime =
+	    rtpConfig->absCaptureTimeId > 0 && frameInfo && frameInfo->absCaptureTimeNtp.has_value();
+
 	std::optional<DependencyDescriptorWriter> ddWriter;
 	if (rtpConfig->dependencyDescriptorContext.has_value()) {
 		ddWriter.emplace(*rtpConfig->dependencyDescriptorContext);
+	}
+
+	// Decide if we are going to emit the Google Video Layers Allocation extension
+	binary videoLayersAllocationBuf;
+	if (rtpConfig->videoLayersAllocationId > 0 &&
+		rtpConfig->videoLayersAllocationStreams &&
+		shouldEmitVideoLayersAllocation(frameInfo)) {
+		// Yes, generate it now so we can calculate total size
+		videoLayersAllocationBuf = rtpConfig->videoLayersAllocationStreams->
+				generate(rtpConfig->videoLayersAllocationStreamIndex);
 	}
 
 	// Determine if a two-byte header is necessary
@@ -48,7 +62,9 @@ message_ptr RtpPacketizer::packetize(const binary &payload, bool mark) {
 	if ((setVideoRotation && rtpConfig->videoOrientationId > 14) ||
 	    (rtpConfig->mid.has_value() && rtpConfig->midId > 14) ||
 	    (rtpConfig->rid.has_value() && rtpConfig->ridId > 14) ||
-	    rtpConfig->playoutDelayId > 14) {
+	    (videoLayersAllocationBuf.size() > 14 || rtpConfig->videoLayersAllocationId > 14) ||
+	    rtpConfig->playoutDelayId > 14 ||
+	    (setAbsCaptureTime && rtpConfig->absCaptureTimeId > 14)) {
 		twoByteHeader = true;
 	}
 	size_t headerSize = twoByteHeader ? 2 : 1;
@@ -64,16 +80,21 @@ message_ptr RtpPacketizer::packetize(const binary &payload, bool mark) {
 
 	if (setColorSpace)
 		rtpExtHeaderSize += headerSize + 4;
-	
+
+	if (setAbsCaptureTime)
+		rtpExtHeaderSize += headerSize + 8;
+
 	if (rtpConfig->mid.has_value())
 		rtpExtHeaderSize += headerSize + rtpConfig->mid->length();
 
 	if (rtpConfig->rid.has_value())
 		rtpExtHeaderSize += headerSize + rtpConfig->rid->length();
 
-	if (ddWriter.has_value()) {
+	if (!videoLayersAllocationBuf.empty())
+		rtpExtHeaderSize += headerSize + videoLayersAllocationBuf.size();
+
+	if (ddWriter.has_value())
 		rtpExtHeaderSize += headerSize + ddWriter->getSize();
-	}
 
 	if (rtpExtHeaderSize != 0)
 		rtpExtHeaderSize += 4;
@@ -83,7 +104,7 @@ message_ptr RtpPacketizer::packetize(const binary &payload, bool mark) {
 	rtpExtHeaderSize = (rtpExtHeaderSize + 3) & ~3;
 
 	auto message = make_message(RtpHeaderSize + rtpExtHeaderSize + payload.size());
-	auto *rtp = (RtpHeader *)message->data();
+	auto *rtp = reinterpret_cast<RtpHeader *>(message->data());
 	rtp->setPayloadType(rtpConfig->payloadType);
 	rtp->setSeqNumber(rtpConfig->sequenceNumber++); // increase sequence number
 	rtp->setTimestamp(rtpConfig->timestamp);
@@ -96,7 +117,7 @@ message_ptr RtpPacketizer::packetize(const binary &payload, bool mark) {
 	if (rtpExtHeaderSize) {
 		rtp->setExtension(true);
 
-		auto extHeader = rtp->getExtensionHeader();
+		auto extHeader = rtp->getExtensionHeader(message->size());
 		extHeader->setProfileSpecificId(twoByteHeader ? 0x1000 : 0xbede);
 
 		auto headerLength = static_cast<uint16_t>(rtpExtHeaderSize / 4) - 1;
@@ -132,6 +153,13 @@ message_ptr RtpPacketizer::packetize(const binary &payload, bool mark) {
 			    twoByteHeader, offset, rtpConfig->dependencyDescriptorId, buf.data(), sizeBytes);
 		}
 
+		if (!videoLayersAllocationBuf.empty()) {
+			offset += extHeader->writeHeader(
+				twoByteHeader, offset, rtpConfig->videoLayersAllocationId,
+				videoLayersAllocationBuf.data(),
+				videoLayersAllocationBuf.size());
+		}
+
 		if (setPlayoutDelay) {
 			uint16_t min = rtpConfig->playoutDelayMin & 0xFFF;
 			uint16_t max = rtpConfig->playoutDelayMax & 0xFFF;
@@ -153,6 +181,20 @@ message_ptr RtpPacketizer::packetize(const binary &payload, bool mark) {
 			offset += extHeader->writeHeader(
 			    twoByteHeader, offset, rtpConfig->colorSpaceId, data, 4);
 		}
+
+		if (setAbsCaptureTime) {
+			// 8-byte (shortened) form: 64-bit NTP timestamp, network order.
+			// https://webrtc.googlesource.com/src/+/refs/heads/main/docs/native-code/rtp-hdrext/abs-capture-time
+			uint64_t ntp = frameInfo ? frameInfo->absCaptureTimeNtp.value_or(0) : 0;
+			byte data[8] = {
+			    byte((ntp >> 56) & 0xFF), byte((ntp >> 48) & 0xFF),
+			    byte((ntp >> 40) & 0xFF), byte((ntp >> 32) & 0xFF),
+			    byte((ntp >> 24) & 0xFF), byte((ntp >> 16) & 0xFF),
+			    byte((ntp >> 8) & 0xFF),  byte(ntp & 0xFF)};
+
+			offset += extHeader->writeHeader(
+			    twoByteHeader, offset, rtpConfig->absCaptureTimeId, data, 8);
+		}
 	}
 
 	rtp->preparePacket();
@@ -160,10 +202,6 @@ message_ptr RtpPacketizer::packetize(const binary &payload, bool mark) {
 	std::memcpy(message->data() + RtpHeaderSize + rtpExtHeaderSize, payload.data(), payload.size());
 
 	return message;
-}
-
-message_ptr RtpPacketizer::packetize(shared_ptr<binary> payload, bool mark) {
-	return packetize(*payload, mark);
 }
 
 void RtpPacketizer::media([[maybe_unused]] const Description::Media &desc) {}
@@ -193,12 +231,28 @@ void RtpPacketizer::outgoing(message_vector &messages,
 				ctx.descriptor.endOfFrame = i == payloads.size() - 1;
 			}
 			bool mark = i == payloads.size() - 1;
-			result.push_back(packetize(payloads[i], mark));
+			result.push_back(packetize(payloads[i], mark, message->frameInfo));
 		}
 	}
 
 	messages.swap(result);
 }
+
+bool RtpPacketizer::shouldEmitVideoLayersAllocation(shared_ptr<FrameInfo> frameInfo) {
+	// We emit the Google VLA extension for the first 100 packets
+	if (videoLayersAllocationInitialPacketCount < 100) {
+		++ videoLayersAllocationInitialPacketCount;
+		return true;
+	}
+
+	// And also on every packet of every key frame
+	if (frameInfo && frameInfo->isKeyFrame) {
+		return true;
+	}
+
+	return false;
+}
+
 
 } // namespace rtc
 

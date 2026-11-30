@@ -230,7 +230,7 @@ endif()
             self.assertEqual(len(package.WEBRTC_EXPORTS), 24)
         root = package.ROOT / "src/Vendor/libdatachannel"
         manifest = json.loads((root / "manifest.json").read_text())
-        self.assertEqual(manifest["commit"], "6c50b6d88fd691957f1d7df0d80875e9cd57606b")
+        self.assertEqual(manifest["commit"], "af4d275e6a61ba3da7ed83dec8d2edb63f51a2bc")
         self.assertEqual({p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and p.name != "manifest.json"}, set(manifest["files"]))
         for name, checksum in manifest["files"].items():
             self.assertEqual(hashlib.sha256((root / name).read_bytes()).hexdigest(), checksum, name)

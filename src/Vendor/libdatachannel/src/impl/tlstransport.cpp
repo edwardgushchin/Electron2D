@@ -125,7 +125,7 @@ bool TlsTransport::send(message_ptr message) {
 		throw std::runtime_error("TLS is not open");
 
 	if (!message || message->size() == 0)
-		return outgoing(message); // pass through
+		return outgoing(std::move(message)); // pass through
 
 	PLOG_VERBOSE << "Send size=" << message->size();
 
@@ -148,7 +148,7 @@ void TlsTransport::incoming(message_ptr message) {
 	}
 
 	PLOG_VERBOSE << "Incoming size=" << message->size();
-	mIncomingQueue.push(message);
+	mIncomingQueue.push(std::move(message));
 	enqueueRecv();
 }
 
@@ -259,7 +259,7 @@ ssize_t TlsTransport::ReadCallback(gnutls_transport_ptr_t ptr, void *data, size_
 				if (message->size() > 0)
 					break;
 
-				t->recv(message); // Pass zero-sized messages through
+				t->recv(std::move(message)); // Pass zero-sized messages through
 				message.reset();
 			}
 		}
@@ -324,23 +324,19 @@ TlsTransport::TlsTransport(variant<shared_ptr<TcpTransport>, shared_ptr<HttpProx
 
 	PLOG_DEBUG << "Initializing TLS transport (MbedTLS)";
 
-	psa_crypto_init();
-	mbedtls_entropy_init(&mEntropy);
-	mbedtls_ctr_drbg_init(&mDrbg);
 	mbedtls_ssl_init(&mSsl);
 	mbedtls_ssl_config_init(&mConf);
-	mbedtls_ctr_drbg_set_prediction_resistance(&mDrbg, MBEDTLS_CTR_DRBG_PR_ON);
 
 	try {
-		mbedtls::check(mbedtls_ctr_drbg_seed(&mDrbg, mbedtls_entropy_func, &mEntropy, NULL, 0));
-
 		mbedtls::check(mbedtls_ssl_config_defaults(
 		    &mConf, mIsClient ? MBEDTLS_SSL_IS_CLIENT : MBEDTLS_SSL_IS_SERVER,
 		    MBEDTLS_SSL_TRANSPORT_STREAM, MBEDTLS_SSL_PRESET_DEFAULT));
 
-		mbedtls_ssl_conf_max_version(&mConf, MBEDTLS_SSL_MAJOR_VERSION_3, MBEDTLS_SSL_MINOR_VERSION_3); // TLS 1.2
+		mbedtls_ssl_conf_max_tls_version(&mConf, MBEDTLS_SSL_VERSION_TLS1_2);
 		mbedtls_ssl_conf_authmode(&mConf, MBEDTLS_SSL_VERIFY_NONE);
-		mbedtls_ssl_conf_rng(&mConf, mbedtls_ctr_drbg_random, &mDrbg);
+#if MBEDTLS_VERSION_MAJOR < 4
+		mbedtls_ssl_conf_rng(&mConf, &mbedtls::random_func, nullptr);
+#endif
 
 		if (certificate) {
 			auto [crt, pk] = certificate->credentials();
@@ -356,8 +352,6 @@ TlsTransport::TlsTransport(variant<shared_ptr<TcpTransport>, shared_ptr<HttpProx
 		mbedtls_ssl_set_bio(&mSsl, static_cast<void *>(this), WriteCallback, ReadCallback, NULL);
 
 	} catch (...) {
-		mbedtls_entropy_free(&mEntropy);
-		mbedtls_ctr_drbg_free(&mDrbg);
 		mbedtls_ssl_free(&mSsl);
 		mbedtls_ssl_config_free(&mConf);
 		throw;
@@ -368,8 +362,6 @@ TlsTransport::~TlsTransport() {
 	stop();
 
 	PLOG_DEBUG << "Destroying TLS transport";
-	mbedtls_entropy_free(&mEntropy);
-	mbedtls_ctr_drbg_free(&mDrbg);
 	mbedtls_ssl_free(&mSsl);
 	mbedtls_ssl_config_free(&mConf);
 }
@@ -393,7 +385,7 @@ bool TlsTransport::send(message_ptr message) {
 		throw std::runtime_error("TLS is not open");
 
 	if (!message || message->size() == 0)
-		return outgoing(message); // pass through
+		return outgoing(std::move(message)); // pass through
 
 	PLOG_VERBOSE << "Send size=" << message->size();
 
@@ -418,7 +410,7 @@ void TlsTransport::incoming(message_ptr message) {
 	}
 
 	PLOG_VERBOSE << "Incoming size=" << message->size();
-	mIncomingQueue.push(message);
+	mIncomingQueue.push(std::move(message));
 	enqueueRecv();
 }
 
@@ -447,10 +439,14 @@ void TlsTransport::doRecv() {
 		if (state() == State::Connecting) {
 			while (true) {
 				int ret;
+				message_vector passthrough;
 				{
 					std::lock_guard lock(mSslMutex);
 					ret = mbedtls_ssl_handshake(&mSsl);
+					passthrough.swap(mPassthroughMessages);
 				}
+
+				recvPassthroughMessages(std::move(passthrough));
 
 				if (ret == MBEDTLS_ERR_SSL_WANT_READ) {
 					return;
@@ -468,11 +464,15 @@ void TlsTransport::doRecv() {
 		if (state() == State::Connected) {
 			while (true) {
 				int ret;
+				message_vector passthrough;
 				{
 					std::lock_guard lock(mSslMutex);
 					ret = mbedtls_ssl_read(&mSsl, reinterpret_cast<unsigned char *>(buffer),
 					                       bufferSize);
+					passthrough.swap(mPassthroughMessages);
 				}
+
+				recvPassthroughMessages(std::move(passthrough));
 
 				if (ret == MBEDTLS_ERR_SSL_WANT_READ) {
 					return;
@@ -507,6 +507,12 @@ void TlsTransport::doRecv() {
 	}
 }
 
+void TlsTransport::recvPassthroughMessages(message_vector messages) {
+	// Must be called with mSslMutex unlocked as recv() calls upper layers
+	for (auto &message : messages)
+		recv(std::move(message));
+}
+
 int TlsTransport::WriteCallback(void *ctx, const unsigned char *buf, size_t len) {
 	auto *t = static_cast<TlsTransport *>(ctx);
 	auto *b = reinterpret_cast<const byte *>(buf);
@@ -531,7 +537,9 @@ int TlsTransport::ReadCallback(void *ctx, unsigned char *buf, size_t len) {
 				if (message->size() > 0)
 					break;
 
-				t->recv(message); // Pass zero-sized messages through
+				// Pass zero-sized messages through once mSslMutex is unlocked, as calling recv()
+				// with the lock held may deadlock with the upper layer (see #1618)
+				t->mPassthroughMessages.push_back(std::move(message));
 				message.reset();
 			}
 		}
@@ -676,7 +684,7 @@ void TlsTransport::start() {
 		flushOutput();
 	}
 
-	openssl::check_error(err, "Handshake failed");
+	openssl::check_error(err, "Handshake failed", mSsl);
 }
 
 void TlsTransport::stop() {
@@ -691,7 +699,7 @@ bool TlsTransport::send(message_ptr message) {
 		throw std::runtime_error("TLS is not open");
 
 	if (!message || message->size() == 0)
-		return outgoing(message); // pass through
+		return outgoing(std::move(message)); // pass through
 
 	PLOG_VERBOSE << "Send size=" << message->size();
 
@@ -718,7 +726,7 @@ void TlsTransport::incoming(message_ptr message) {
 	}
 
 	PLOG_VERBOSE << "Incoming size=" << message->size();
-	mIncomingQueue.push(message);
+	mIncomingQueue.push(std::move(message));
 	enqueueRecv();
 }
 
@@ -747,7 +755,7 @@ void TlsTransport::doRecv() {
 
 			message_ptr message = std::move(*next);
 			if (message->size() == 0) {
-				recv(message); // Pass zero-sized messages through
+				recv(std::move(message)); // Pass zero-sized messages through
 				continue;
 			}
 
@@ -764,7 +772,7 @@ void TlsTransport::doRecv() {
 					flushOutput();
 				}
 
-				if (openssl::check_error(err, "Handshake failed")) {
+				if (openssl::check_error(err, "Handshake failed", mSsl)) {
 					PLOG_INFO << "TLS handshake finished";
 					changeState(State::Connected);
 					postHandshake();

@@ -304,6 +304,10 @@ shared_ptr<DtlsTransport> PeerConnection::initDtlsTransport() {
 
 shared_ptr<SctpTransport> PeerConnection::initSctpTransport() {
 	try {
+		// The DTLS transport's Connected callback and processRemoteDescription() may both start
+		// the SCTP transport: the second must find the first's rather than replace it, which
+		// would destroy the first and stop the DTLS transport under it.
+		std::lock_guard lock(mSctpTransportInitMutex);
 		if (auto transport = std::atomic_load(&mSctpTransport))
 			return transport;
 
@@ -476,7 +480,7 @@ void PeerConnection::forwardMessage(message_ptr message) {
 	if (!iceTransport || !sctpTransport)
 		return;
 
-	const uint16_t stream = uint16_t(message->stream);
+	auto const stream = uint16_t(message->stream);
 	auto [channel, found] = findDataChannel(stream);
 
 	if (DataChannel::IsOpenMessage(message)) {
@@ -523,7 +527,7 @@ void PeerConnection::forwardMessage(message_ptr message) {
 
 	if (channel) {
 		// Forward the message
-		channel->incoming(message);
+		channel->incoming(std::move(message));
 	} else {
 		// DataChannel was destroyed, ignore
 		PLOG_DEBUG << "Ignored message on stream " << stream << ", DataChannel is destroyed";
@@ -627,15 +631,30 @@ void PeerConnection::dispatchMedia([[maybe_unused]] message_ptr message) {
 						if (remb->hasValidId())
 							for (int i = 0; i < remb->getSSRCCount(); ++i)
 								ssrcs.insert(remb->getSSRC(i));
+					} else if (header->payloadType() == 206 && rtcpfb->header.reportCount() == 4 &&
+						length >= sizeof(RtcpFir)) {
+						// RFC 5104 FIR (PT=206, FMT=4): have variable number FCIs which is determined by
+						// overall rtcpfb length
+						auto fir = reinterpret_cast<const RtcpFir *>(header);
+						for (int i = 0; i < fir->getFciCount(); i++) {
+							if (const auto *fci = fir->getFci(i))
+								ssrcs.insert(fci->getSSRC());
+						}
 					}
+				}
+				break;
+
+			case 204: // APP
+				if (length >= RtcpApp::SizeWithData(0)) {
+					auto rtcpapp = reinterpret_cast<RtcpApp *>(header);
+					ssrcs.insert(rtcpapp->ssrc());
 				}
 				break;
 
 			default:
 				// PT=203 == Goodbye
-				// PT=204 == Application Specific
 				// PT=207 == Extended Report
-				if (header->payloadType() != 203 && header->payloadType() != 204 &&
+				if (header->payloadType() != 203 &&
 				    header->payloadType() != 207) {
 					COUNTER_UNKNOWN_PACKET_TYPE++;
 				}
@@ -698,7 +717,7 @@ shared_ptr<DataChannel> PeerConnection::emplaceDataChannel(string label, DataCha
 			throw std::invalid_argument("DataChannel stream id is too high");
 
 		channel->assignStream(stream);
-		mDataChannels.emplace(std::make_pair(stream, channel));
+		mDataChannels.emplace(stream, channel);
 
 	} else {
 		mUnassignedDataChannels.push_back(channel);
@@ -766,7 +785,7 @@ void PeerConnection::assignDataChannels() {
 		PLOG_DEBUG << "Assigning stream " << stream << " to DataChannel";
 
 		channel->assignStream(stream);
-		mDataChannels.emplace(std::make_pair(stream, channel));
+		mDataChannels.emplace(stream, channel);
 	}
 
 	mUnassignedDataChannels.clear();
@@ -828,7 +847,7 @@ shared_ptr<Track> PeerConnection::emplaceTrack(Description::Media description) {
 		track->setDescription(std::move(description));
 	} else {
 		track = std::make_shared<Track>(weak_from_this(), std::move(description));
-		mTracks.emplace(std::make_pair(track->mid(), track));
+		mTracks.emplace(track->mid(), track);
 		mTrackLines.emplace_back(track);
 	}
 
@@ -1119,8 +1138,17 @@ void PeerConnection::processRemoteDescription(Description description) {
 		if (std::holds_alternative<Description::Media *>(media)) {
 			auto remoteMedia = std::get<Description::Media *>(media);
 			std::unique_lock lock(mTracksMutex); // we may emplace a track
-			if (auto it = mTracks.find(remoteMedia->mid()); it != mTracks.end())
+			if (auto it = mTracks.find(remoteMedia->mid()); it != mTracks.end()) {
+				// Existing track — negotiate RTX with remote description
+				if (auto track = it->second.lock()) {
+					auto desc = track->description();
+					if (desc.isRtxEnabled() && !remoteMedia->isRtxEnabled()) {
+						desc.disableRtx();
+						track->setDescription(std::move(desc));
+					}
+				}
 				continue;
+			}
 
 			PLOG_DEBUG << "New remote track, mid=\"" << remoteMedia->mid() << "\"";
 
@@ -1135,7 +1163,7 @@ void PeerConnection::processRemoteDescription(Description description) {
 
 			// Create incoming track
 			auto track = std::make_shared<Track>(weak_from_this(), std::move(reciprocated));
-			mTracks.emplace(std::make_pair(track->mid(), track));
+			mTracks.emplace(track->mid(), track);
 			mTrackLines.emplace_back(track);
 			triggerTrack(track); // The user may modify the track description
 
@@ -1194,8 +1222,12 @@ void PeerConnection::processRemoteCandidate(Candidate candidate) {
 		if (!mRemoteDescription)
 			throw std::logic_error("Got a remote candidate without remote description");
 
-		if (!iceTransport)
+		if (!iceTransport) {
+			if (state.load() == State::Closed)
+				return;
+
 			throw std::logic_error("Got a remote candidate without ICE transport");
+		}
 
 		candidate.hintMid(mRemoteDescription->bundleMid());
 

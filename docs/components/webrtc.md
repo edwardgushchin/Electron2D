@@ -2,7 +2,7 @@
 
 # WebRTC data channels and multiplayer
 
-Last updated: 2026-11-23
+Last updated: 2026-11-30
 
 ## Scope and dependencies
 
@@ -10,9 +10,9 @@ Last updated: 2026-11-23
 
 Source-only C# builds can use an older locally cached platform package for unrelated features; native WebRTC execution requires the matching fresh platform payload or an explicit source/prebuilt bridge.
 
-The engine-owned C ABI bridge statically links unchanged libdatachannel 0.24.8, libjuice, usrsctp and plog. The vendored manifest pins every source file; platform packages carry the corresponding notices and source-access statement. Media and the dependency's independent WebSocket backend are disabled. The shared [OpenSSL 4.1.0 source profile](tls.md#unified-openssl-source-profile) supplies cryptographic transport. All desktop producer recipes select that same pair; configuration and runtime initialization reject a stale provider. Foreign execution remains a separate platform gate under [ADR 0021](../decisions/product.md#adr-0021).
+The engine-owned C ABI bridge statically links unchanged libdatachannel 0.25.0, libjuice, usrsctp and plog. The vendored manifest pins every source file; platform packages carry the corresponding notices and source-access statement. Media and the dependency's independent WebSocket backend are disabled. The shared [OpenSSL 4.1.0 source profile](tls.md#unified-openssl-source-profile) supplies cryptographic transport. All desktop producer recipes select that same pair; configuration and runtime initialization reject a stale provider. Foreign execution remains a separate platform gate under [ADR 0021](../decisions/product.md#adr-0021).
 
-The 0.24.8 import retains the upstream source bytes and the existing Electron2D bridge and producer settings. The [vendor manifest](../../src/Vendor/libdatachannel/manifest.json) records the release commit, the three dependency commits, the SHA-256 of the four upstream archives and each imported file. The update pins new libjuice and usrsctp revisions, retains the plog revision and serializes ICE candidate and SDP numbers with the classic locale, including when the process uses digit grouping.
+The [vendor manifest](../../src/Vendor/libdatachannel/manifest.json) records the release commit, the three dependency commits and the SHA-256 of the four upstream archives and each imported file. The 0.25.0 update advances libjuice to 1.7.6 and retains the plog and usrsctp commits. Libjuice retries duplicate TURN authentication challenges and reuses the UDP socket's address family when sending. The build excludes libSRTP with media disabled. The SHA implementation requests the OpenSSL 1.1.1 compatibility level while the desktop producer continues to require OpenSSL 4.1.0. The bridge compiles against libdatachannel's C++ API. The upstream C API additions and the changed `rtcConfiguration` layout stay behind the engine's 24 `e2d_rtc_*` exports.
 
 The unified native producer includes WebRTC on Windows (x86, x64, arm64), Linux (x64, arm64) and macOS (x64, arm64). The Android, iOS, tvOS and browser-wasm producers omit this bridge. The browser interoperability fixture uses the browser's own WebRTC implementation to connect to a native desktop peer. See [unified native delivery](../native-packaging.md#ci-and-package-contents) for package layout.
 
@@ -73,7 +73,11 @@ This does not establish total native memory or coherent managed/native monitorin
 
 ## Verification
 
-Windows x64 passed clean and repeated Release builds of the unified module. The package matched all 188 expected exports, including 24 WebRTC symbols. The six native DLLs matched the package after build and publish. Both outputs passed peer negotiation, data transfer and close, including a 48 KiB SCTP round trip. Chromium exchanged text containing NUL and Unicode, binary data and empty packets with the published consumer. A separate C++ probe confirmed that ICE and SDP numbers stay ungrouped when the process locale groups digits.
+With libdatachannel 0.25.0, Windows x64 passed clean and repeated Release builds with OpenSSL 4.1.0 and all 188 expected exports, including 24 WebRTC symbols. A local single-RID package delivered six matching native DLLs to an independently restored consumer. The consumer passed WebRTC after build and self-contained publish. Chromium exchanged text containing NUL and Unicode, binary data and empty packets with the published consumer. The Android managed Release build also passed. The Android producer excludes the WebRTC bridge.
+
+Linux x64 on Arch WSL passed clean and repeated Release builds of the unified module. It exposes 24 WebRTC symbols and resolves the pinned OpenSSL 4.1.0 libraries through the module's `$ORIGIN` runpath. The six native files from the single-RID package matched both consumer outputs. The consumer passed WebRTC after build and self-contained publish with the .NET OpenSSL provider set to major 4.
+
+The Windows x64 C++ locale probe for libdatachannel 0.24.8 confirmed that ICE and SDP numbers stay ungrouped when the process locale groups digits.
 
 Linux x64 on Arch WSL passed clean and repeated builds of the 0.24.8 WebRTC bridge with OpenSSL 4.1.0, all 24 WebRTC exports, 26 injected allocation refusals, managed peer negotiation, a 48 KiB SCTP round trip and the injected error after native close. The managed consumer loaded the RTC/core fixture and the pinned TLS pair from its selected native directory.
 

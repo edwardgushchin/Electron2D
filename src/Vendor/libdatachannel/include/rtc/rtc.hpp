@@ -14,9 +14,9 @@
 #include "global.hpp"
 //
 #include "datachannel.hpp"
+#include "iceudpmuxlistener.hpp"
 #include "peerconnection.hpp"
 #include "track.hpp"
-#include "iceudpmuxlistener.hpp"
 
 #if RTC_ENABLE_WEBSOCKET
 
@@ -30,19 +30,25 @@
 
 // Media
 #include "av1rtppacketizer.hpp"
+#include "av1rtpdepacketizer.hpp"
 #include "dependencydescriptor.hpp"
+#include "rtppacketizer.hpp"
+#include "rtpdepacketizer.hpp"
 #include "h264rtppacketizer.hpp"
 #include "h264rtpdepacketizer.hpp"
 #include "h265rtppacketizer.hpp"
 #include "h265rtpdepacketizer.hpp"
+#include "vp8rtppacketizer.hpp"
+#include "vp8rtpdepacketizer.hpp"
+#include "vp9rtppacketizer.hpp"
+#include "vp9rtpdepacketizer.hpp"
 #include "mediahandler.hpp"
+#include "rtcpapphandler.hpp"
 #include "plihandler.hpp"
 #include "rembhandler.hpp"
 #include "pacinghandler.hpp"
 #include "rtcpnackresponder.hpp"
 #include "rtcpreceivingsession.hpp"
 #include "rtcpsrreporter.hpp"
-#include "rtppacketizer.hpp"
-#include "rtpdepacketizer.hpp"
 
 #endif // RTC_ENABLE_MEDIA

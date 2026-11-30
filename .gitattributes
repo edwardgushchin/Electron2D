@@ -26,6 +26,8 @@ src/Vendor/PCRE2/** -text
 src/Vendor/libdatachannel/** -text
 # Preserve the upstream trailing blank line in the pinned libjuice blob.
 src/Vendor/libdatachannel/deps/libjuice/src/ice.c whitespace=-blank-at-eof
+# Preserve the upstream whitespace-only line in the pinned MbedTLS finder.
+src/Vendor/libdatachannel/cmake/Modules/FindMbedTLS.cmake whitespace=-blank-at-eol
 src/Vendor/MSDFGen/** -text
 src/Vendor/ENet/** -text
 src/Vendor/FastLZ/** -text
