@@ -14,7 +14,7 @@ Last updated: 2026-10-04
 
 Selects a borrowed operating-system identity for [`DisplayServer.WindowGetNativeHandle`](DisplayServer.md#method-windowgetnativehandle). The numeric IDs retain the display and window identities used by the display contract. The returned `nint` is a pointer-sized value, not an owned `SafeHandle`; callers must not free it and must stop using it when the display server is disposed. Query again after a native window state change. This API is confined to the opening SDL main thread.
 
-Linux compatibility rendering also exposes its borrowed GL/EGL/GLX identities. They are captured for the owned window when its renderer starts and remain valid only until that renderer closes. A getter never returns another window's current context or changes which context is current. GPU/software paths reject these queries. Native views and other-platform graphics identities remain incomplete under [ADR 0042](../decisions/display.md#adr-0042).
+Compatibility rendering also exposes borrowed graphics identities on Windows (WGL) and Linux (GL/EGL/GLX). They are captured for the owned window when its renderer starts and remain valid only until that renderer closes. A getter never returns another window's current context or changes which context is current. GPU/software paths reject these queries. Native views and other-platform graphics identities remain incomplete under [ADR 0042](../decisions/display.md#adr-0042).
 
 ## Example
 
@@ -34,7 +34,7 @@ This example requires an X11, Wayland, Windows, or macOS video driver. It is int
 | --- | --- |
 | [`DisplayHandle = 0`](#value-displayhandle) | X11 or Wayland display connection. |
 | [`WindowHandle = 1`](#value-windowhandle) | Native main-window identity. |
-| [`OpenGLContext = 3`](#value-openglcontext) | Linux compatibility GL context. |
+| [`OpenGLContext = 3`](#value-openglcontext) | Borrowed Compatibility GL context (Windows WGL or Linux EGL/GLX). |
 | [`EGLDisplay = 4`](#value-egldisplay) | Its EGL display, when EGL is used. |
 | [`EGLConfig = 5`](#value-eglconfig) | Its EGL framebuffer configuration. |
 | [`GLXVisualID = 6`](#value-glxvisualid) | Its X11/GLX visual ID. |
@@ -55,7 +55,7 @@ Selects an X11 window ID, Wayland `wl_surface*`, Win32 `HWND`, or Cocoa `NSWindo
 <a id="value-openglcontext"></a>
 ### `OpenGLContext = 3`
 
-Returns the compatibility renderer's native EGLContext or GLXContext on Linux Wayland/X11. The window association is checked when the SDL renderer creates its context; later queries use that captured identity. Without a renderer, or with GPU/software rendering or an unsupported platform, the query throws `NotSupportedException`.
+Returns the requested window's verified WGL `HGLRC` on Windows when SDL selects `opengl`, including Microsoft GDI Generic. On Linux Wayland/X11 it returns the compatibility renderer's native EGLContext or GLXContext. The window association is checked when the SDL renderer creates its context; later queries use that captured identity. Without a renderer, or with GPU/software rendering or an unsupported platform, the query throws `NotSupportedException`.
 
 <a id="value-egldisplay"></a>
 ### `EGLDisplay = 4`
@@ -91,6 +91,6 @@ Dummy-driver tests cover numeric IDs, unsupported-driver failure, invalid argume
 
 ## Known limitations and decisions
 
-`WindowView` and mobile host identities remain dependency-blocked. Linux compatibility GL/EGL/GLX identities have an executable native bridge; other-platform graphics identities remain incomplete. [ADR 0042](../decisions/display.md#adr-0042) defines these boundaries and [ADR 0028](../decisions/rendering.md#adr-0028) defines the renderer.
+`WindowView` and mobile host identities remain dependency-blocked. Windows WGL and Linux GL/EGL/GLX identities have native bridges. Other graphics identities remain incomplete. [ADR 0042](../decisions/display.md#adr-0042) defines these boundaries and [ADR 0028](../decisions/rendering.md#adr-0028) defines the renderer.
 
 Native graphics checks (`ELECTRON2D_TEST_RENDER_HANDLES=1`) cover Wayland EGL with GL/GLES, XWayland GLX, native config/visual queries, a foreign context with another config, getter side-effect freedom, two-frame readback, disposal and reopen. Dummy/software and Wayland GPU reject GL identities. Other platforms and X11/EGL surface creation are not verified.

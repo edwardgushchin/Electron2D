@@ -443,12 +443,13 @@ public sealed partial class DisplayServer
     /// window state changes; it is invalid after this server is disposed. Native interop with it must obey the
     /// platform's thread rules and this server's owner-thread boundary. Display handles are available on X11 and
     /// Wayland; window handles are available on X11, Wayland, Windows, and macOS. Graphics-context identities
-    /// are available with the Linux compatibility renderer's GL/EGL/GLX driver as applicable. They are invalid
+    /// are available with the Linux compatibility renderer's GL/EGL/GLX driver as applicable. On Windows, the SDL
+    /// opengl renderer exposes the requested window's verified WGL HGLRC, including Microsoft GDI Generic. They are invalid
     /// after renderer shutdown. Querying does not change the current context. The caller must not destroy,
-    /// replace or mutate the renderer's context or graphics state. GPU and software renderers have no GL identity.
+    /// replace or mutate the renderer's context or graphics state. GPU, Direct3D and SDL software renderers have no GL identity.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="handleType"/> or <paramref name="windowId"/> is not defined or owned.</exception>
-    /// <exception cref="NotSupportedException">The requested native handle is unavailable on the active video driver.</exception>
+    /// <exception cref="NotSupportedException">The requested native handle is unavailable for the window, video driver or renderer.</exception>
     /// <exception cref="InvalidOperationException">The call is made from another thread, or SDL cannot retrieve window properties or the native handle is currently absent.</exception>
     /// <exception cref="ObjectDisposedException">The display server has been disposed.</exception>
     /// <exception cref="InvalidOperationException">The native service is not active.</exception>

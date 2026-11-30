@@ -37,6 +37,7 @@ internal sealed partial class CompatibilityCanvasBackend : CanvasBackend
         try
         {
             Driver = SDL.GetRendererName(_renderer.DangerousGetHandle()) ?? "unknown";
+            CaptureGraphicsHandles(window.DangerousGetHandle());
             int.TryParse(SDL.GetHint(SDL.Hints.RenderLineMethod), out var lineMethod);
             _nativeLineMethod = lineMethod;
             _rasterAttributeLines = Driver == "software" || lineMethod is not (2 or 3);
@@ -44,7 +45,6 @@ internal sealed partial class CompatibilityCanvasBackend : CanvasBackend
                 AdapterIdentity = GraphicsAdapterIdentity.ReadGL(window.DangerousGetHandle());
             else if (OperatingSystem.IsWindows() && Driver is "direct3d11" or "direct3d12")
                 AdapterIdentity = GraphicsAdapterIdentity.ReadDirect3DRenderer(_renderer.DangerousGetHandle(), Driver);
-            CaptureGraphicsHandles(window.DangerousGetHandle());
             Check(SDL.SetRenderDrawBlendMode(_renderer.DangerousGetHandle(), SDL.BlendMode.Blend), "set canvas blending");
         }
         catch { _renderer.Dispose(); throw; }
@@ -64,8 +64,36 @@ internal sealed partial class CompatibilityCanvasBackend : CanvasBackend
         return handle != 0 ? handle : base.GetNativeHandle(type);
     }
 
+    [LibraryImport("opengl32.dll", EntryPoint = "wglGetCurrentContext")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial nint WGLGetCurrentContext();
+
+    [LibraryImport("opengl32.dll", EntryPoint = "wglGetCurrentDC")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial nint WGLGetCurrentDC();
+
+    [LibraryImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial nint WindowFromDC(nint dc);
+
     private unsafe void CaptureGraphicsHandles(nint window)
     {
+        if (OperatingSystem.IsWindows())
+        {
+            if (Driver == "opengl" && SDL.GetCurrentVideoDriver() == "windows" && SDL.GLGetCurrentWindow() == window)
+            {
+                var wglContext = WGLGetCurrentContext();
+                var dc = WGLGetCurrentDC();
+                var hwnd = SDL.GetPointerProperty(SDL.GetWindowProperties(window), SDL.Props.WindowWin32HWNDPointer, 0);
+                if (wglContext != 0 && wglContext == SDL.GLGetCurrentContext() &&
+                    dc != 0 && hwnd != 0 && WindowFromDC(dc) == hwnd)
+                {
+                    _graphics.Context = wglContext;
+                }
+            }
+            return;
+        }
+
         if (!OperatingSystem.IsLinux() || Driver is not ("opengl" or "opengles2") ||
             SDL.GetCurrentVideoDriver() is not ("x11" or "wayland") || SDL.GLGetCurrentWindow() != window)
             return;

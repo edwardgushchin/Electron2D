@@ -1498,11 +1498,17 @@
       "state": "Partial",
       "reason": "Linux graphics identities execute with verified window association and borrowed lifetime: Wayland GL/GLES uses EGL; XWayland GL uses GLX. Native config/visual queries, foreign context/config isolation, readback, owner-thread/invalid/disposed access and reopen pass. GPU/software reject GL identities. Native views, other-platform graphics integration and X11/EGL creation remain incomplete/unverified (ADR 0042).",
       "godot": [
-        "DisplayServer::enum_value:HandleType.OPENGL_CONTEXT",
         "DisplayServer::enum_value:HandleType.EGL_DISPLAY",
         "DisplayServer::enum_value:HandleType.EGL_CONFIG",
         "DisplayServer::enum_value:HandleType.GLX_VISUALID",
         "DisplayServer::enum_value:HandleType.GLX_FBCONFIG"
+      ]
+    },
+    {
+      "state": "Partial",
+      "reason": "Windows Compatibility with SDL opengl returns a borrowed WGL HGLRC for the verified root or independent child window. The NVIDIA run checks native window association, pixels, isolation, retirement and reopen. GDI Generic is eligible when renderer creation succeeds; SDL 3.4.20 refused startup on the tested GDI Generic 1.1 profile. Direct3D and SDL software reject the query. Linux GLX and EGL retain their native context identity; other-platform graphics paths remain incomplete (ADR 0042).",
+      "godot": [
+        "DisplayServer::enum_value:HandleType.OPENGL_CONTEXT"
       ]
     },
     {
@@ -1821,7 +1827,7 @@
     },
     {
       "state": "Partial",
-      "reason": "The desktop display/window paths retain their native checks. The method now also exposes five Linux compatibility GL/EGL/GLX identities with native association, foreign context isolation and lifetime checks. Native-view/mobile and other-platform graphics paths remain incomplete; unavailable identities throw explicitly (ADR 0042).",
+      "reason": "The desktop display/window paths retain their native checks. Compatibility exposes the requested window's verified HGLRC under Windows SDL opengl, including Microsoft GDI Generic. Linux retains its five GL/EGL/GLX identities with native association, foreign context isolation and lifetime checks. Native-view/mobile and other-platform graphics paths remain incomplete; unavailable identities throw explicitly (ADR 0042).",
       "godot": [
         "DisplayServer::method:window_get_native_handle(int:DisplayServer.HandleType,int:)"
       ]

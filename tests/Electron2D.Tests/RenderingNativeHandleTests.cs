@@ -1,7 +1,8 @@
 using Electron2D;
 using SDL3;
+using System.Runtime.InteropServices;
 
-internal static class RenderingNativeHandleTests
+internal static partial class RenderingNativeHandleTests
 {
     private static readonly DisplayServer.HandleType[] Types = [DisplayServer.HandleType.OpenGLContext,
         DisplayServer.HandleType.EGLDisplay, DisplayServer.HandleType.EGLConfig,
@@ -22,7 +23,14 @@ internal static class RenderingNativeHandleTests
             for (var run = 0; run < 2; run++)
             {
                 using var window = new Window { Title = "Electron2D native handles", Size = new Vector2i(96, 64) };
-                var probe = new Probe();
+                Window? child = null;
+                if (OperatingSystem.IsWindows())
+                {
+                    child = new Window { Title = "Independent native window", Size = new(96, 64), ForceNative = true };
+                    child.AddChild(new ColorRect { Size = new(96, 64), Color = Colors.Blue });
+                    window.AddChild(child);
+                }
+                var probe = new Probe(child);
                 window.AddChild(probe);
                 Check(Engine.Run(window) == 0 && probe.Frames == 2, "Two rendered frames and clean shutdown.");
                 foreach (var type in Types)
@@ -37,7 +45,7 @@ internal static class RenderingNativeHandleTests
         finally { ProjectSettings.Set(ProjectSettings.RenderingMethod, previous); ProjectSettings.Set(ProjectSettings.RenderingFallback, fallback); }
     }
 
-    private sealed class Probe : Entity
+    private sealed class Probe(Window? child) : Entity
     {
         internal DisplayServer? Display;
         internal int Frames;
@@ -50,10 +58,19 @@ internal static class RenderingNativeHandleTests
             var server = RenderingServer.Service!;
             var driver = RenderingServer.GetCurrentRenderingDriverName();
             Console.WriteLine($"Handle check: {DisplayServer.GetName()}/{RenderingServer.GetCurrentRenderingMethod()}/{driver}");
+            var expectedDriver = Environment.GetEnvironmentVariable("ELECTRON2D_HANDLE_DRIVER");
+            if (expectedDriver is not null)
+                Check(driver == expectedDriver, $"Expected renderer driver {expectedDriver}; SDL selected {driver}.");
             var gl = RenderingServer.GetCurrentRenderingMethod() == "compatibility" && driver is "opengl" or "opengles2";
             Reject<ArgumentOutOfRangeException>(() => DisplayServer.WindowGetNativeHandle((DisplayServer.HandleType)2));
-            Reject<ArgumentOutOfRangeException>(() => DisplayServer.WindowGetNativeHandle(Types[0], 1));
+            Reject<ArgumentOutOfRangeException>(() => DisplayServer.WindowGetNativeHandle(Types[0], int.MaxValue));
             Reject<InvalidOperationException>(() => Task.Run(() => DisplayServer.WindowGetNativeHandle(Types[0])).GetAwaiter().GetResult());
+            if (child is not null && gl && driver == "opengl")
+            {
+                VerifyWindows(child, server);
+                return;
+            }
+            gl &= !OperatingSystem.IsWindows();
             if (gl)
             {
                 _window = SDL.GLGetCurrentWindow();
@@ -69,7 +86,15 @@ internal static class RenderingNativeHandleTests
                     Check((_handles[i] != 0) == (egl ? i <= 2 : i >= 3), "Each handle follows the actual EGL/GLX driver.");
                 VerifyForeignContext();
             }
-            else foreach (var type in Types) Reject<NotSupportedException>(() => DisplayServer.WindowGetNativeHandle(type));
+            else
+            {
+                foreach (var type in Types)
+                {
+                    Reject<NotSupportedException>(() => DisplayServer.WindowGetNativeHandle(type));
+                    if (child is not null)
+                        Reject<NotSupportedException>(() => DisplayServer.WindowGetNativeHandle(type, child.GetWindowID()));
+                }
+            }
             RenderingServer.SetDefaultClearColor(Colors.Red);
             RenderingServer.FramePostDraw += () =>
             {
@@ -83,6 +108,70 @@ internal static class RenderingNativeHandleTests
                         if (_handles[i] != 0) Check(DisplayServer.WindowGetNativeHandle(Types[i]) == _handles[i], "Borrowed identity stable across frames.");
                 }
                 if (Frames == 2) Tree!.Quit();
+            };
+        }
+
+        private void VerifyWindows(Window child, RenderingServer server)
+        {
+            var childID = child.GetWindowID();
+            Check(childID > 0, "Child owns a native window.");
+            var rootContext = DisplayServer.WindowGetNativeHandle(Types[0]);
+            var childContext = DisplayServer.WindowGetNativeHandle(Types[0], childID);
+            foreach (var type in Types.Skip(1))
+            {
+                Reject<NotSupportedException>(() => DisplayServer.WindowGetNativeHandle(type));
+                Reject<NotSupportedException>(() => DisplayServer.WindowGetNativeHandle(type, childID));
+            }
+            Reject<InvalidOperationException>(() =>
+                Task.Run(() => DisplayServer.WindowGetNativeHandle(Types[0], childID)).GetAwaiter().GetResult());
+            RenderingServer.SetDefaultClearColor(Colors.Red);
+
+            void VerifyFrame(int id, Color expected, nint context)
+            {
+                using var pixels = server.ReadbackNativeWindow(id);
+                Check(pixels.GetPixel(2, 2) == expected, $"Native window {id} rendered {expected}.");
+                var dc = WGLGetCurrentDC();
+                var hwnd = DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.WindowHandle, id);
+                Check(dc != 0 && WindowFromDC(dc) == hwnd && WGLGetCurrentContext() == context,
+                    $"Native window {id} rendered with its borrowed WGL context.");
+                Check(DisplayServer.WindowGetNativeHandle(Types[0]) == rootContext &&
+                    DisplayServer.WindowGetNativeHandle(Types[0], childID) == childContext &&
+                    WGLGetCurrentContext() == context && WGLGetCurrentDC() == dc,
+                    "Both queries preserve the current WGL context and device context.");
+            }
+
+            RenderingServer.FramePostDraw += () =>
+            {
+                Check(rootContext != 0 && childContext != 0 && rootContext != childContext, "Windows own distinct live HGLRC values.");
+                VerifyFrame(0, Colors.Red, rootContext);
+                VerifyFrame(childID, Colors.Blue, childContext);
+                var vendor = Marshal.PtrToStringAnsi(GLGetString(0x1F00));
+                var renderer = Marshal.PtrToStringAnsi(GLGetString(0x1F01));
+                Check(!string.IsNullOrEmpty(vendor) && !string.IsNullOrEmpty(renderer), "OpenGL reports its implementation.");
+                if (Environment.GetEnvironmentVariable("ELECTRON2D_HANDLE_REQUIRE_GDI_GENERIC") == "1")
+                    Check(vendor == "Microsoft Corporation" && renderer == "GDI Generic", "Expected the Microsoft GDI Generic WGL implementation.");
+
+                Check(SDL.GLMakeCurrent(0, 0), SDL.GetError());
+                Check(DisplayServer.WindowGetNativeHandle(Types[0]) == rootContext &&
+                    DisplayServer.WindowGetNativeHandle(Types[0], childID) == childContext &&
+                    WGLGetCurrentContext() == 0 && WGLGetCurrentDC() == 0,
+                    "Both windows remain queryable without a current context.");
+                Console.WriteLine($"WGL {vendor}/{renderer}: root and child HWNDs, pixels and context isolation verified.");
+
+                if (++Frames == 1)
+                {
+                    var retiredID = childID;
+                    child.Hide();
+                    Reject<ArgumentOutOfRangeException>(() => DisplayServer.WindowGetNativeHandle(Types[0], retiredID));
+                    child.Show();
+                    childID = child.GetWindowID();
+                    Check(childID > retiredID, "Showing the child creates a new native window identity.");
+                    childContext = DisplayServer.WindowGetNativeHandle(Types[0], childID);
+                }
+                else
+                {
+                    Tree!.Quit();
+                }
             };
         }
 
@@ -112,6 +201,18 @@ internal static class RenderingNativeHandleTests
             Check(DisplayServer.WindowGetNativeHandle(Types[0]) == _handles[0], "Owned context remains queryable while none is current.");
         }
     }
+
+    [LibraryImport("opengl32.dll", EntryPoint = "wglGetCurrentContext")]
+    private static partial nint WGLGetCurrentContext();
+
+    [LibraryImport("opengl32.dll", EntryPoint = "wglGetCurrentDC")]
+    private static partial nint WGLGetCurrentDC();
+
+    [LibraryImport("user32.dll")]
+    private static partial nint WindowFromDC(nint dc);
+
+    [LibraryImport("opengl32.dll", EntryPoint = "glGetString")]
+    private static partial nint GLGetString(uint name);
 
     private static unsafe void VerifyNative(nint[] handles, DisplayServer display)
     {

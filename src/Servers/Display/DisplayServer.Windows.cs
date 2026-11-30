@@ -13,7 +13,7 @@ public sealed partial class DisplayServer
         DisplayHandle = 0,
         /// <summary>The platform window: an X11 window ID, Wayland surface, Win32 HWND, or Cocoa NSWindow.</summary>
         WindowHandle = 1,
-        /// <summary>The compatibility renderer's GL context on Linux Wayland or X11.</summary>
+        /// <summary>The window's borrowed compatibility GL context: HGLRC on Windows or EGLContext/GLXContext on Linux.</summary>
         OpenGLContext = 3,
         /// <summary>The EGL display associated with the Linux compatibility renderer's context.</summary>
         EGLDisplay = 4,
