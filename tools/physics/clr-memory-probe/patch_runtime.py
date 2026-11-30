@@ -14,8 +14,8 @@ def patch(root, output, version='10.0.1'):
         'src/coreclr/vm/gcenv.ee.cpp': '3207e7ca63b1c560b33293f0ca6390d6387aea76b80d6434f4f8c7e41f8128c9',
         'src/coreclr/dlls/mscoree/coreclr/CMakeLists.txt': 'b08679bd8510e0be1edc67885bcaf3523c4c45f1741ea633a6db5a8e2c8821e3',
         'src/coreclr/dlls/mscoree/mscorwks_unixexports.src': '143c94e504f057425644da68f177c4c7acf56ff2e195d19d5660947c5f7aa3b7'}
-    if version == '10.0.14':
-        pins['src/coreclr/gc/gc.cpp'] = '5b1394edf34d08b18550b582940ab0a28079c44d4e8ae3a7cb7ace30636f37b6'
+    if version == '10.0.15':
+        pins['src/coreclr/gc/gc.cpp'] = 'faa9f873ec271662032fa3e0c57e1eaf9366962ddc2fbccd76d0513e2665d775'
     elif version != '10.0.1':
         raise ValueError('Unsupported runtime version: ' + version)
     original = {}

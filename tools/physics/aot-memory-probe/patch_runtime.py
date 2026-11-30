@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Instrument an extracted v10.0.1 runtime copy; never patch installed SDK archives."""
+"""Instrument a pinned runtime source copy; never patch installed SDK archives."""
 import difflib
 import hashlib
 from pathlib import Path
@@ -113,9 +113,9 @@ def patch(root, output, version='10.0.1'):
         'src/coreclr/nativeaot/Runtime/GCHelpers.cpp': '7c21403b38e035b712384917f198506cd15e15fbae0b18a15ea5ed7129abd226',
         'src/coreclr/nativeaot/Runtime/gcenv.ee.cpp': '34a4106345051e0c58ed1a03dc124f64c66ce6037c6bea1ea2b5fd1bcae59550',
         'src/coreclr/gc/gc.cpp': '4d92ead47fc1472ea47f4c2c0b8d9246def3f49ac427f374703d1aadfe74de8c'}
-    if version == '10.0.14':
+    if version == '10.0.15':
         pins['src/coreclr/nativeaot/Runtime/gcenv.ee.cpp'] = 'abe5ce8c438949da21562d2e04beb36767aac7a2a51806f024652017a1359a49'
-        pins['src/coreclr/gc/gc.cpp'] = '5b1394edf34d08b18550b582940ab0a28079c44d4e8ae3a7cb7ace30636f37b6'
+        pins['src/coreclr/gc/gc.cpp'] = 'faa9f873ec271662032fa3e0c57e1eaf9366962ddc2fbccd76d0513e2665d775'
     elif version != '10.0.1':
         raise ValueError('Unsupported runtime version: ' + version)
     originals = {}

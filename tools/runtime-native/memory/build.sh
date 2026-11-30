@@ -14,7 +14,7 @@ output=$(realpath -m "$4")
 repo=$(cd "$(dirname "$0")/../../.." && pwd)
 probe="$repo/tools/physics"
 slot="$repo/tools/native/wsl_build.py"
-version=10.0.14
+version=10.0.15
 sdk_runtime="$sdk/shared/Microsoft.NETCore.App/$version"
 
 if [[ ! -x "$sdk/dotnet" || ! -d "$sdk_runtime" ]]; then
@@ -39,7 +39,7 @@ if [[ -e "$output/$mode" ]]; then
     exit 2
 fi
 
-printf '%s  %s\n' ce5e2500cd691a2077cff9c58efcc341c8c0c15f31a0272341628c482a85bdb1 "$archive" | sha256sum --check
+printf '%s  %s\n' d3ff0e8ce439b9c028b5e87ed0ec997c88e392b617e01887d9d101e8b9290a1b "$archive" | sha256sum --check
 mkdir -p "$output"
 work=$(mktemp -d "${TMPDIR:-/var/tmp}/e2d-managed-memory-XXXXXX")
 trap 'rm -rf -- "$work"' EXIT

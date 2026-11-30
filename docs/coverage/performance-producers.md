@@ -598,7 +598,7 @@ uses the source-runtime hooks below to publish managed object bytes through the
 same gate as tracked native CPU allocations. Its combined read is
 `NativeAllocation.ProcessSnapshot()`. The shared host compares the composed
 pair with the unchanged `NativeAllocation.Snapshot()` native view. The
-Linux x64 package runs on Arch/WSL2 with .NET 10.0.14 inputs covered CoreCLR and
+Linux x64 package runs on Arch/WSL2 with .NET 10.0.15 inputs covered CoreCLR and
 NativeAOT with workstation GC and concurrent collection disabled. Both runs
 retained an unobserved allocation peak, distinguished disjoint from overlapping
 ownership and made 20,000 prepared reads without allocating managed bytes on

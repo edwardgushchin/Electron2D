@@ -32,7 +32,7 @@ case "$mode" in
         export LD_LIBRARY_PATH="$native:$clr"
         export CORECLR_ENABLE_PROFILING=1 CORECLR_PROFILER='{4CB0917C-5E03-4787-83BC-98C86DC7BE4C}'
         export CORECLR_PROFILER_PATH="$producer"
-        exec "$clr/dotnet" exec --fx-version 10.0.14 "$app" "$@"
+        exec "$clr/dotnet" exec --fx-version 10.0.15 "$app" "$@"
         ;;
     *) exit 2 ;;
 esac
