@@ -1426,16 +1426,16 @@
       ]
     },
     {
-      "name": "Zstandard-1.5.7",
+      "name": "Zstandard-1.6.0",
       "parts": [
         {
           "files": [
-            "licence/Zstandard-1.5.7-LICENSE.txt"
+            "licence/Zstandard-1.6.0-LICENSE.txt"
           ],
           "copyright": [
             "Copyright (c) Meta Platforms, Inc. and affiliates. All rights reserved."
           ],
-          "license": "Zstandard-1.5.7-LICENSE.txt",
+          "license": "Zstandard-1.6.0-LICENSE.txt",
           "sha256": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8"
         }
       ]

@@ -172,6 +172,17 @@ The 1.4 CMake recipe keeps the `zlibstatic` target and names the MSVC static fil
 
 The zlib 1.4 migration passed clean and incremental FreeType and ENet builds on Windows x64, Windows x86 and Linux x64. For `win-x64`, inspection covered the NuGet contents and exports, and an application published from that package passed PNG glyph decoding and ENet compression over IPv4 and IPv6. Windows x86 and Linux x64 passed PNG glyph decoding and ENet compression with the separately built libraries. Linux x64 verified the FreeType export boundary and ENet's system zlib dependency separately. Windows ARM64 was cross-built for these two producers and its PE machine was checked. Target execution on ARM64, Apple, Android and Web requires the corresponding runners and SDKs.
 
+### Zstandard linkage by producer
+
+The [ENet producer](../tools/enet-native/CMakeLists.txt) builds Zstandard 1.6.0 as a static
+library with multithreading disabled for Windows, macOS, iOS, tvOS, Android and Web.
+Source builds retain the previous default for legacy frame decoding.
+Windows, macOS and Android link it into the common native module. The iOS, tvOS and
+Web packages deliver `libElectron2DZstd.a` for the application linker. On Linux the
+common module links the system Zstandard shared library, whose version comes from the
+target environment.
+The [KTX component](components/image-ktx.md) retains its own privately named Zstandard symbols.
+
 ## macOS native producer
 
 The same package project accepts `NativePackagePlatform=MacOS` and produces `Electron2D.MacOS` with both `osx-x64` and `osx-arm64`. Matching macOS runners build private ICU, FAudio over the restored SDL core, ENet with statically linked pinned Zstandard, and private OpenSSL 4.1.0. Native assets retain the RID directory. Mach-O checks require the exact CPU, relocatable library identities, expected bridge exports, shared SDL identity, private crypto dependency and no build-machine RPATH. Source archive hashes and original licenses are pinned; OpenSSL loader identities are changed and the dylibs ad-hoc signed after relocation.
