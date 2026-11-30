@@ -1,5 +1,20 @@
 if (args is ["unique-id"])
 {
+    if (OperatingSystem.IsWindows())
+    {
+        var id = Electron2D.OS.GetUniqueID();
+        using var process = System.Diagnostics.Process.GetCurrentProcess();
+        if (process.MainWindowHandle != 0 ||
+            process.Modules.Cast<System.Diagnostics.ProcessModule>()
+                .Any(module => module.ModuleName.Contains("SDL", StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new InvalidOperationException("The hardware profile ID query opened a window or loaded SDL.");
+        }
+
+        Console.Write(id);
+        return 0;
+    }
+
     if (OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid())
     {
         var id = Electron2D.OS.GetUniqueID();

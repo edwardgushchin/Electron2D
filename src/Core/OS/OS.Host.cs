@@ -70,10 +70,10 @@ public sealed partial class OS
     /// or GenericDevice when a model is unavailable.</returns>
     /// <remarks>Prepared once, independently of engine startup.</remarks>
     public static string GetModelName() => Service._deviceModel.Value;
-    /// <summary>Gets an Electron2D-specific identifier for the current Linux installation.</summary>
-    /// <returns>A derived identifier, or an empty string when the Linux machine ID is unreadable, missing or invalid.</returns>
-    /// <remarks>The result is stable across processes with the same machine ID and can change after reinstalling.
-    /// Use it to distinguish local installations. It provides no device authentication.
+    /// <summary>Gets an Electron2D-specific identifier for the current Linux installation or Windows hardware profile.</summary>
+    /// <returns>A derived identifier, or an empty string when the platform source is unavailable or invalid.</returns>
+    /// <remarks>The result is stable across processes while the Linux machine ID or Windows profile GUID is unchanged.
+    /// It can change after reinstalling or switching Windows profiles and provides no device authentication.
     /// The query reads system metadata without starting SDL or opening a window.</remarks>
     /// <exception cref="PlatformNotSupportedException">The host has no installation identity adapter.</exception>
     public static string GetUniqueID() => Service.GetUniqueIDCore();
@@ -81,6 +81,11 @@ public sealed partial class OS
     private string GetUniqueIDCore()
     {
         ThrowIfDisposed();
+        if (OperatingSystem.IsWindows())
+        {
+            return ReadWindowsProfileID();
+        }
+
         if (!OperatingSystem.IsLinux() || OperatingSystem.IsAndroid())
         {
             throw new PlatformNotSupportedException("Installation identity requires this platform's adapter.");
@@ -114,8 +119,7 @@ public sealed partial class OS
 
                 Span<byte> bytes = stackalloc byte[16];
                 Convert.FromHexString(machineID, bytes, out _, out _);
-                // Keep the application key fixed so existing installations retain their derived ID.
-                return Convert.ToHexStringLower(HMACSHA256.HashData("Electron2D.OS.GetUniqueID"u8, bytes));
+                return DeriveUniqueID(bytes);
             }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -125,6 +129,69 @@ public sealed partial class OS
 
         return string.Empty;
     }
+
+    private static unsafe string ReadWindowsProfileID()
+    {
+        var succeeded = GetCurrentHwProfile(out var profile) != 0;
+        return DeriveWindowsProfileID(succeeded, new ReadOnlySpan<char>(profile.Guid, 39));
+    }
+
+    internal static string DeriveWindowsProfileID(bool succeeded, ReadOnlySpan<char> profileGuid)
+    {
+        if (!succeeded || profileGuid.Length != 39 ||
+            profileGuid[0] != '{' || profileGuid[37] != '}' || profileGuid[38] != '\0')
+        {
+            return string.Empty;
+        }
+
+        Span<char> hex = stackalloc char[32];
+        var digit = 0;
+        for (var index = 1; index < 37; index++)
+        {
+            var character = profileGuid[index];
+            if (index is 9 or 14 or 19 or 24)
+            {
+                if (character != '-')
+                {
+                    return string.Empty;
+                }
+            }
+            else
+            {
+                if (!char.IsAsciiHexDigit(character))
+                {
+                    return string.Empty;
+                }
+
+                hex[digit++] = character;
+            }
+        }
+
+        if (hex.IndexOfAnyExcept('0') < 0)
+        {
+            return string.Empty;
+        }
+
+        Span<byte> bytes = stackalloc byte[16];
+        Convert.FromHexString(hex, bytes, out _, out _);
+        return DeriveUniqueID(bytes);
+    }
+
+    // Keep the application key fixed so existing installations retain their derived ID.
+    private static string DeriveUniqueID(ReadOnlySpan<byte> bytes) =>
+        Convert.ToHexStringLower(HMACSHA256.HashData("Electron2D.OS.GetUniqueID"u8, bytes));
+
+    [StructLayout(LayoutKind.Sequential)]
+    private unsafe struct HardwareProfile
+    {
+        public uint DockInfo;
+        public fixed char Guid[39];
+        public fixed char Name[80];
+    }
+
+    [LibraryImport("advapi32.dll", EntryPoint = "GetCurrentHwProfileW")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial int GetCurrentHwProfile(out HardwareProfile profile);
 
     /// <summary>Gets the number of logical CPU cores reported by the platform.</summary>
     /// <returns>The native logical-core count, or zero when the platform cannot identify it.</returns>

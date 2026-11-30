@@ -6,6 +6,35 @@ using Microsoft.Win32.SafeHandles;
 
 internal static partial class HostPlatformTests
 {
+    internal static void RunWindowsProfileID()
+    {
+        const string guid = "{00112233-4455-6677-8899-AABBCCDDEEFF}\0";
+        const string expected = "f7c3f8ceeb4e8c7d72dbb05e23542c6b406162ca35b47d7c553e1afa8d42a7c4";
+        Check(OS.DeriveWindowsProfileID(true, guid) == expected, "GUID uses textual byte order.");
+        Check(OS.DeriveWindowsProfileID(false, guid) == "", "A failed call ignores even valid output.");
+        Check(OS.DeriveWindowsProfileID(false, default) == "", "A failed call handles a missing GUID.");
+
+        foreach (var invalid in new[]
+        {
+            "",
+            " " + guid,
+            guid[..^1],
+            guid[..^1] + "x",
+            guid.Replace('-', '_'),
+            guid.Replace('{', '('),
+            guid.Replace('A', 'G'),
+            guid.Replace("00112233", "0x112233", StringComparison.Ordinal),
+            guid.Replace('A', 'Ａ'),
+            "{00000000-0000-0000-0000-000000000000}\0"
+        })
+        {
+            Check(OS.DeriveWindowsProfileID(true, invalid) == "", "Invalid profile data yields an empty ID.");
+        }
+
+        Check(OS.DeriveWindowsProfileID(true, guid.ToLowerInvariant()) == expected, "Corrected lowercase data yields the same ID.");
+        Console.WriteLine("Windows profile ID: fixed vector, API failure, invalid data and recovery passed.");
+    }
+
     internal static void RunWindowsSandbox()
     {
         if (!OperatingSystem.IsWindows())

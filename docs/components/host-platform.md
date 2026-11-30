@@ -32,7 +32,15 @@ HostPlatform.Consumer identity compares Windows results with runtime version, in
 
 `ELECTRON2D_TEST_OS_THREADS=delay` checks zero, negative and interrupted waits, both units, values past the 32-bit nanosecond boundary, a separate caller thread and Windows handle cleanup. It runs on Windows x64 and Arch Linux x64 under WSL. The browser suite includes both units on its UI thread. Browser execution, other target hosts and package qualification remain open.
 
-## Linux installation identity
+## Installation and profile identity
+
+On Linux and Windows, `OS.GetUniqueID()` returns an Electron2D-keyed digest
+without SDL or a window. Independent processes receive the same digest while
+the underlying identifier stays the same. On hosts without an adapter,
+including Android, the query throws `PlatformNotSupportedException`.
+See [ADR 0113](../decisions/host-platform.md#installation-identity) for derivation and use boundaries.
+
+### Linux installation identity
 
 `OS.GetUniqueID()` reads the first nonblank line of `/etc/machine-id` on each
 call. It splits lines at LF and trims surrounding whitespace, including a
@@ -42,10 +50,7 @@ blank input, the first-boot marker `uninitialized`, and other malformed first
 lines yield an empty string. The query uses only this Linux source and opens it
 read-only. [Linux machine-id format](https://www.freedesktop.org/software/systemd/man/latest/machine-id.html)
 
-The public result is an Electron2D-keyed digest. The query requires no SDL or
-window. On hosts without an adapter, including Android, it throws
-`PlatformNotSupportedException`. See [ADR 0113](../decisions/host-platform.md#installation-identity)
-for the stability and use boundaries.
+Reinstalling or replacing the machine ID can change the result.
 
 The public consumer check requires Linux, .NET 10, Python 3 and bubblewrap with
 mount namespace support. It compares fresh headless processes with an
@@ -56,6 +61,24 @@ restoration. The test prints only the scenario outcome.
 ```sh
 dotnet build tests/HostPlatform.Consumer/HostPlatform.Consumer.csproj -c Release -r linux-x64
 python3 -B tests/HostPlatform.Consumer/test_machine_id.py dotnet tests/HostPlatform.Consumer/bin/Release/net10.0/linux-x64/HostPlatform.Consumer.dll
+```
+
+### Windows hardware profile identity
+
+Each call reads the current hardware profile from `GetCurrentHwProfileW`. A failed
+query or a missing, malformed or zero GUID yields an empty string. Switching
+profiles or replacing the profile GUID can change the result. The API exposes
+only the digest and does not record the source GUID.
+
+The Windows x64 consumer check starts two headless processes and compares their
+results with a separate Win32 query. It prints only the scenario outcome. The
+runtime test checks an injected API failure, invalid GUIDs and a fixed byte-order
+vector. Run with .NET 10, Python 3 and a compatible Electron2D Windows native package.
+
+```powershell
+dotnet build tests/HostPlatform.Consumer/HostPlatform.Consumer.csproj -c Release -r win-x64
+python -B tests/HostPlatform.Consumer/test_windows_profile_id.py dotnet tests/HostPlatform.Consumer/bin/Release/net10.0/win-x64/HostPlatform.Consumer.dll
+dotnet run --project tests/Electron2D.Tests/Electron2D.Tests.csproj -c Release -p:Electron2DComputePython=python -p:Electron2DDevicePython=python -- --windows-profile-id
 ```
 
 ## Host entropy

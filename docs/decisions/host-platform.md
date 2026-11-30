@@ -1,11 +1,11 @@
 # Host platform queries
 
-Last updated: 2026-11-06
+Last updated: 2026-11-30
 
 <a id="adr-0113"></a>
 ## ADR 0113: Retained host identity and feature queries
 
-Last updated: 2026-11-06
+Last updated: 2026-11-30
 
 - Status: Accepted
 - Scope: OS native memory, platform/CPU/locale/sandbox queries, thread identities/native naming, typed project host tags, renderer feature observations and system trust-anchor exports
@@ -27,14 +27,19 @@ RenderingServer.HasOSFeature reports the active ordinary native-image upload pro
 
 ### Installation identity
 
-The retained OS service exposes a cold, read-only Linux installation query
-through `OS.GetUniqueID()`. It uses a fixed Electron2D key with HMAC-SHA256
-over the decoded machine ID. This keeps the system ID private and produces the
-same result in independent processes as long as their machine ID is unchanged.
-Use the result for local installation distinction only. It provides no device
-authentication and can change after reinstalling. Hosts without an adapter
-throw `PlatformNotSupportedException`. See [the Linux source and failure
-rules](../components/host-platform.md#linux-installation-identity).
+The retained OS service exposes a cold, read-only query through `OS.GetUniqueID()`
+for the Linux installation and current Windows hardware profile. It returns the
+lowercase hexadecimal HMAC-SHA256 digest of the 16 decoded source bytes using
+the fixed key `Electron2D.OS.GetUniqueID`. On Windows, it validates the braced GUID
+from `GetCurrentHwProfileW`, then decodes the hexadecimal pairs left to right
+after removing braces and hyphens. The byte order follows the text, so
+`{00112233-4455-6677-8899-AABBCCDDEEFF}` starts with bytes `00 11 22 33`.
+
+Independent processes receive the same result while the source is unchanged.
+Reinstallation or a Windows profile change can change the result. Use it for local
+distinction only. It provides no device authentication. A failed read or invalid
+source returns an empty string. Hosts without an adapter throw
+`PlatformNotSupportedException`. See [host identity sources and checks](../components/host-platform.md#installation-and-profile-identity).
 
 ### Thread identities and names
 

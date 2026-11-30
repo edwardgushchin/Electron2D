@@ -416,7 +416,7 @@ The [frame-rate settings](../components/engine-runtime.md#frame-rate-settings) c
 
 `OS.GetEntropy` supplies caller-owned cryptographic random bytes from the host runtime without opening native engine services. [Host entropy](../components/host-platform.md#host-entropy)
 
-`OS.GetUniqueID` derives a local installation identifier on Linux without starting native engine services. [Linux installation identity](../components/host-platform.md#linux-installation-identity)
+`OS.GetUniqueID` derives a local Linux installation or Windows hardware profile identifier without starting native engine services. [Installation and profile identity](../components/host-platform.md#installation-and-profile-identity)
 
 `OS.DelayMSEC` and `OS.DelayUSEC` block the calling thread against a monotonic clock independently of engine startup and the scene clock. See [blocking thread delays](../components/host-platform.md#blocking-thread-delays).
 
