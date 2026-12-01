@@ -49828,6 +49828,32 @@
     "value": "6"
   },
   {
+    "id": "enumValue:Electron2D.Performance.Monitor.MemoryStatic()",
+    "kind": "enumValue",
+    "declaringType": "Electron2D.Performance.Monitor",
+    "name": "MemoryStatic",
+    "signature": "public const Electron2D.Performance.Monitor MemoryStatic = 4",
+    "visibility": "public",
+    "baseType": null,
+    "interfaces": null,
+    "parameters": [],
+    "returnType": "Electron2D.Performance.Monitor",
+    "value": "4"
+  },
+  {
+    "id": "enumValue:Electron2D.Performance.Monitor.MemoryStaticMax()",
+    "kind": "enumValue",
+    "declaringType": "Electron2D.Performance.Monitor",
+    "name": "MemoryStaticMax",
+    "signature": "public const Electron2D.Performance.Monitor MemoryStaticMax = 5",
+    "visibility": "public",
+    "baseType": null,
+    "interfaces": null,
+    "parameters": [],
+    "returnType": "Electron2D.Performance.Monitor",
+    "value": "5"
+  },
+  {
     "id": "enumValue:Electron2D.Performance.Monitor.Navigation2DActiveMaps()",
     "kind": "enumValue",
     "declaringType": "Electron2D.Performance.Monitor",

@@ -100,3 +100,13 @@ after clearing the codec. For the Release control, publish with the Release
 managed package and run with `--os-memory release`. For the stock-runtime
 control, publish with the Debug package, omit `Electron2DMemoryProfile`, and
 run with `--os-memory unsupported`.
+
+Use the same package and publication combinations with
+`--performance-memory accounting`, `--performance-memory release` and
+`--performance-memory unsupported` to check the public Performance selectors.
+Start a fresh process for each mode. The accounting scenario compares
+Performance and OS at stable ownership, observes a live codec before and after
+clear, and checks that managed allocation and collection between reads still
+raise the retained peak. For `--performance-memory missing-bundle`, use a
+copy of the stock Debug publication without `libElectron2D.so` on disk or on
+the library search path. Both selectors must report `DllNotFoundException`.

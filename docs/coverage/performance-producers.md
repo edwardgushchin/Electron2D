@@ -1,11 +1,12 @@
 # Performance producer audit
 
-Last updated: 2026-11-05
+Last updated: 2026-12-01
 
 This audit follows reference `4.7.2-stable` at
 `ed1daf0bf001b61586d9930840f2f1394092c079`. It separates executable planar
 diagnostics from 3D-only source categories and the remaining allocation work.
-The public current/peak producers remain incomplete. The later [registered extension
+The [static memory selectors](../components/runtime-diagnostics.md#static-memory)
+read the shared ledger on qualified Debug profiles. The [registered extension
 replacement](../components/extensions.md) closes a different inherited row; current
 physics declaration coverage after the [Resource audit](../components/resource-contract-audit.md)
 is **1365/1369 (99.71%)**, four open, 92 Excluded.
@@ -93,7 +94,7 @@ The internal NativeAllocation ledger replaces direct NativeMemory and HGlobal pa
 
 Current consumers include [the selected TLS original allocator](#tls-original-allocation-domain-2026-10-29), [ENet hosts/packets/codecs and file blocks](#enet-owned-allocation-domain), FAudio's engine/effect allocator callbacks and streaming callback storage, text font/data/table/bitmap callbacks, retained ICU data, accessibility callbacks and temporary byte buffers, DTLS cookies, gzip native wrapper state, filesystem stat buffers and native message-button records. Borrowed native pointers keep their original release functions and never enter this allocator. FAudio allocation failures return null across the unmanaged callback boundary; no managed out-of-memory exception escapes to native code. Ordinary managed callers still receive OutOfMemoryException.
 
-`NativeAllocation.Snapshot()` returns the current and peak bytes for tracked native CPU payloads on both ordinary and instrumented runtimes. The [opt-in Linux x64 package profile](#managed-heap-source-qualification) adds managed objects to the same ledger and exposes the internal combined read through `NativeAllocation.ProcessSnapshot()`. On an ordinary runtime the combined read reports `PlatformNotSupportedException`. When a UTF-8 argument and its terminator exceed the supplied scratch space, `NativeUTF8StringMarshaller` allocates the buffer through `NativeAllocation`. Those bytes contribute to the native snapshot and, on an instrumented runtime, the combined snapshot until release. Scratch space and string marshalling buffers outside the ledger are excluded, along with driver memory, allocator bookkeeping and allocations outside registered native domains. StreamPeerGZIP supplies its internal zlib storage. BCL compression uses the separate [owned source-runtime boundary](#bcl-compression-source-runtime-domain-2026-10-29). Public MemoryStatic selectors still require their own integration and qualification.
+`NativeAllocation.Snapshot()` returns the current and peak bytes for tracked native CPU payloads on both ordinary and instrumented runtimes. The [opt-in Linux x64 package profile](#managed-heap-source-qualification) adds managed objects to the same ledger and exposes the internal combined read through `NativeAllocation.ProcessSnapshot()`. On an ordinary runtime the combined read reports `PlatformNotSupportedException`. When a UTF-8 argument and its terminator exceed the supplied scratch space, `NativeUTF8StringMarshaller` allocates the buffer through `NativeAllocation`. Those bytes contribute to the native snapshot and, on an instrumented runtime, the combined snapshot until release. Scratch space and string marshalling buffers outside the ledger are excluded, along with driver memory, allocator bookkeeping and allocations outside registered native domains. StreamPeerGZIP supplies its internal zlib storage. BCL compression uses the separate [owned source-runtime boundary](#bcl-compression-source-runtime-domain-2026-10-29). The public Performance selectors share the OS queries over this ledger.
 
 Before the shared-core extraction, NativeAllocationTests passed on Linux x64 CLR and strict full-trim NativeAOT, including native allocation/reallocation failure, zero-size blocks, alignment 1–4096, four concurrent workers, an unobserved transient high-water mark and 1024 warmed alloc/resize/free/read cycles at strict 0/0 owner/all-thread managed bytes. Sixteen source-bound root profiles also pass for native allocation, file identity, networking, fonts/60 independent raster oracle cases, text, dialogs, audio, accessibility and CPU/GPU owner/separate physics. Receipts and exact payload/PDB/source hashes are under `bin/native-allocation-accounting/2026-10-28/`. The full ordinary suite also passed on that unchanged cohort in 951.475 seconds with one completion marker. Other platforms and total-memory producers remain open.
 
@@ -194,8 +195,7 @@ Commands, RED result, source-drift rejection, hashes and receipts are under
 
 Those receipts qualify the legacy override, not the declared source pins or cached
 packages. The corrected pinned-producer qualification is recorded above. Neither
-set of checks qualifies all native heap domains. HarfBuzz/ICU/other codecs and coherent managed/native current/peak remain
-open. Physics declaration coverage remains **1365/1369 (99.71%)**, four Partial
+set of checks qualifies all native heap domains. Physics declaration coverage remains **1365/1369 (99.71%)**, four Partial
 and 92 Excluded.
 
 ### FreeType auto-hinter HarfBuzz allocation domain (2026-10-28)
@@ -281,9 +281,7 @@ source only. Runtime compression PAL/BCL allocation now has a separate
 [qualified source-runtime profile](#bcl-compression-source-runtime-domain-2026-10-29);
 the [managed heap package profile](#managed-heap-source-qualification) covers
 composed current and peak accounting on qualified runtimes. Native libraries and string
-marshalling buffers outside the ledger remain untracked. The complete
-MEMORY_STATIC/MEMORY_STATIC_MAX producers and Performance.GetMonitor remain open;
-current declaration totals are recorded at the top of this audit. Other platforms
+marshalling buffers outside the ledger remain untracked. Other platforms
 and final whole-goal acceptance remain separate.
 
 ## Private ICU allocation domain (2026-10-29)
@@ -405,8 +403,7 @@ CLR/full-trim NativeAOT, the existing independent glyph oracle and native window
 profiles qualify their exercised paths; exact commands, source/PDB and native
 identities and any remaining limits live under
 `bin/msdf-allocation-accounting/2026-10-29/`. Cold generation remains allocating
-work. This domain does not complete the public composed memory selectors,
-remaining native/runtime ownership, concurrent collection, runtime delivery,
+work. Remaining native/runtime ownership, concurrent collection, runtime delivery,
 network/performance or foreign-platform acceptance. Physics declaration coverage
 remains **1365/1369 (99.71%)**, four Partial and 92 Excluded.
 
@@ -550,42 +547,19 @@ now retires the runtime's partially initialized native record before the engine'
 tracked outer PAL record. The calibrated allocator regression reproduces the
 preceding leak and observes balanced allocation/free calls after the fix. It
 neither instruments codec-owned bytes nor completes the managed/native total;
-both memory selectors and the current four open physics declarations stay open.
+the current four open physics declarations stay open.
 
-The two applicable missing selectors are MEMORY_STATIC and MEMORY_STATIC_MAX.
-[Performance](https://github.com/godotengine/godot/blob/ed1daf0bf001b61586d9930840f2f1394092c079/main/performance.cpp#L251-L254)
-delegates to the instrumented engine allocator's current and maximum usage.
-[Allocation/reallocation](https://github.com/godotengine/godot/blob/ed1daf0bf001b61586d9930840f2f1394092c079/core/os/memory.cpp#L100-L155)
-updates the peak at allocation boundaries;
-[get_mem_max_usage](https://github.com/godotengine/godot/blob/ed1daf0bf001b61586d9930840f2f1394092c079/core/os/memory.cpp#L212-L227)
-reads that high-water mark. The XML's wording about available memory does not
-turn the maximum into free host RAM. Debug-only native tracking also does not
-authorize a constant-zero public implementation in this engine.
+### Public static memory selectors
 
-Electron2D's managed/native allocation adaptation remains required by
-[ADR 0016](../decisions/core-object-runtime.md#adr-0016). A complete producer
-must establish its accounting domains, collection/free lifetime and peak
-publication together. In particular:
-
-- Managed heap bytes and CPU native allocations need coherent accounting;
-  the existing deferred-message peak and GPU allocation snapshot are narrower
-  producers. Avoid double counting native wrappers, CPU mirrors and GPU storage.
-- A native allocation/reallocation failure preserves the previous contribution;
-  successful frees and committed teardown reduce current usage. The peak survives
-  drain, collection and runtime-session replacement.
-- Allocation followed by release between two monitor reads must still contribute
-  to the peak. A maximum sampled only on demand or once per frame cannot prove
-  that contract. GC generation and concurrent worker transitions need coverage.
-- Prepared reads must preserve the current cross-thread, no-callback,
-  no-managed-allocation contract without forcing collection, opening a device or
-  waiting for GPU work. Define numeric range and failure behavior explicitly.
-
-[GC.GetTotalMemory(false)](https://learn.microsoft.com/en-us/dotnet/api/system.gc.gettotalmemory?view=net-10.0)
-reports managed heap size excluding fragmentation. It supplies neither native
-allocation ownership nor the process-lifetime allocation peak. Process RSS,
-host available RAM and cumulative allocated bytes measure different quantities.
-Do not promote either selector, GetMonitor, Monitor or the Performance class
-until the complete current/peak producers and their failure/lifetime checks run.
+`MemoryStatic` (4) and `MemoryStaticMax` (5) use the existing `OS` queries
+from `Performance.GetMonitor`. On qualified Debug profiles, current bytes
+track allocation and retirement of managed objects and registered native CPU
+payloads. The shared process peak follows simultaneous ownership at the
+allocation boundary and survives release between reads. Release returns zero.
+The [static memory contract](../components/runtime-diagnostics.md#static-memory)
+specifies the accounting scope and failures. The package procedure exercises
+managed and native allocations, collection, the shared peak, stock Debug
+and Release through the public selectors.
 
 The source manifest and bounded trace receipt are retained in
 `bin/physics-monitor-audit/2026-10-27/`. This audit adds no physical, native,

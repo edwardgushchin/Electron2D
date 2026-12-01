@@ -27,6 +27,12 @@ internal static class Program
     private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
     private static void Main(string[] args)
     {
+        if (args is ["--performance-memory", var memoryProfile])
+        {
+            CheckPerformanceMemory(memoryProfile);
+            return;
+        }
+
         if (args is ["--os-memory", var profile])
         {
             CheckOSMemory(profile);
@@ -158,6 +164,83 @@ internal static class Program
 
     private static (long Current, long Peak) ReadOSMemory() =>
         (OS.GetStaticMemoryUsage(), OS.GetStaticMemoryPeakUsage());
+
+    private static void CheckPerformanceMemory(string profile)
+    {
+        Require((int)Performance.Monitor.MemoryStatic == 4 && (int)Performance.Monitor.MemoryStaticMax == 5 &&
+            (int)Performance.Monitor.MemoryMessageBufferMax == 6, "Memory monitor identifiers changed");
+
+        if (profile is "unsupported" or "missing-bundle")
+        {
+            Type expected = profile == "unsupported" ? typeof(PlatformNotSupportedException) : typeof(DllNotFoundException);
+            foreach (var monitor in new[] { Performance.Monitor.MemoryStatic, Performance.Monitor.MemoryStaticMax })
+            {
+                try
+                {
+                    Performance.GetMonitor(monitor);
+                    throw new InvalidOperationException($"The {monitor} selector accepted the {profile} profile");
+                }
+                catch (Exception exception) when (exception.GetType() == expected)
+                {
+                    Console.WriteLine($"{monitor} reported {expected.Name}.");
+                }
+            }
+
+            return;
+        }
+
+        Require(profile is "accounting" or "release", "Unknown performance memory profile");
+        if (profile == "release")
+        {
+            Require(ReadPerformanceMemory() == (0, 0), "Cold Release memory selectors did not return zero");
+            AllocateTransient(32 * 1024 * 1024);
+            Require(ReadPerformanceMemory() == (0, 0), "Release memory selectors reported managed bytes");
+            Console.WriteLine("Both Release memory selectors returned zero.");
+            return;
+        }
+
+        using var codec = new StreamPeerGZIP();
+        codec.StartCompression();
+        codec.Clear();
+        ReadPerformanceMemory();
+        ReadOSMemory();
+        Collect();
+
+        const int managedSize = 32 * 1024 * 1024;
+        var baseline = ReadPerformanceMemory();
+        var retained = new byte[managedSize];
+        var managed = ReadPerformanceMemory();
+        codec.StartCompression();
+        var active = ReadPerformanceMemory();
+        var os = ReadOSMemory();
+        Require(active == ((double)os.Current, (double)os.Peak), "OS and Performance disagreed at stable ownership");
+        codec.Clear();
+        var retired = ReadPerformanceMemory();
+        GC.KeepAlive(retained);
+
+        Require(baseline.Current > 0 && managed.Current >= baseline.Current + managedSize,
+            "The current monitor missed the retained managed allocation");
+        Require(active.Current > managed.Current && retired.Current >= managed.Current && retired.Current < active.Current,
+            "The current monitor did not follow native codec ownership");
+        Require(active.Peak >= active.Current && active.Peak > baseline.Peak && retired.Peak == active.Peak,
+            "The peak monitor did not retain simultaneous managed and native ownership");
+
+        const int transientSize = 128 * 1024 * 1024;
+        AllocateTransient(transientSize);
+        Collect();
+        var after = ReadPerformanceMemory();
+        Require(after.Current <= retired.Current + 1024 * 1024,
+            "The current monitor retained the collected transient allocation");
+        Require(after.Peak > retired.Peak && after.Peak >= transientSize,
+            "The peak monitor missed an allocation collected between reads");
+
+        Console.WriteLine($"Performance ({RuntimeInformation.FrameworkDescription}): baseline {baseline}, managed {managed}, " +
+            $"active {active}, retired {retired}, after transient collection {after}.");
+        CheckNativeModule();
+    }
+
+    private static (double Current, double Peak) ReadPerformanceMemory() =>
+        (Performance.GetMonitor(Performance.Monitor.MemoryStatic), Performance.GetMonitor(Performance.Monitor.MemoryStaticMax));
 
     private static void CheckNativeModule()
     {

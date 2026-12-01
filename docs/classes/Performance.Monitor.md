@@ -2,7 +2,7 @@
 
 [Object lifetime monitors](../components/object-lifetime-monitors.md) add live object, cached-resource, attached-node and orphan-node populations without owning targets, forcing collection or opening a native device.
 
-Last updated: 2026-10-27
+Last updated: 2026-12-01
 
 **Declaration:** `public enum Performance.Monitor` ·
 **Source:** [Performance.cs](../../src/Core/Config/Performance.cs).
@@ -13,6 +13,8 @@ Last updated: 2026-10-27
 | TimeProcess | 1 | Largest completed process-frame duration; owned Window presentation included |
 | TimePhysicsProcess | 2 | Largest individual fixed-step duration |
 | TimeNavigationProcess | 3 | Largest synchronization/avoidance duration within a fixed step |
+| MemoryStatic | 4 | Current combined managed and tracked native CPU bytes in Debug, zero in Release |
+| MemoryStaticMax | 5 | Process-lifetime peak of simultaneous combined managed and tracked native CPU bytes in Debug, zero in Release |
 | MemoryMessageBufferMax | 6 | Process-lifetime peak retained deferred-message arrays and typed invocation storage in managed bytes |
 | ObjectCount | 7 | Reachable engine objects before committed disposal |
 | ObjectResourceCount | 8 | Live owners registered in the resource path cache |

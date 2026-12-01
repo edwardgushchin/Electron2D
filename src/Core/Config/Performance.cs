@@ -18,6 +18,10 @@ public sealed partial class Performance : ElectronObject
         TimePhysicsProcess = 2,
         /// <summary>Largest navigation synchronization and avoidance duration within one physics step in the last sampling window, in seconds.</summary>
         TimeNavigationProcess = 3,
+        /// <summary>Current combined managed and tracked native CPU allocation bytes in Debug, or zero in Release.</summary>
+        MemoryStatic = 4,
+        /// <summary>Process-lifetime peak of simultaneous managed and tracked native CPU allocation bytes in Debug, or zero in Release.</summary>
+        MemoryStaticMax = 5,
         /// <summary>Process-lifetime peak reserved SceneTree deferred queue arrays and typed invocation storage, in managed bytes.</summary>
         MemoryMessageBufferMax = 6,
         /// <summary>Weakly reachable engine objects whose disposal has not committed.</summary>
@@ -94,8 +98,15 @@ public sealed partial class Performance : ElectronObject
 
     /// <summary>Reads the latest published value of a runtime monitor.</summary>
     /// <param name="monitor">An implemented monitor selector.</param>
-    /// <returns>The selected population, byte peak, frame rate, duration in seconds or submission/physical count.</returns>
-    /// <remarks>Safe on any thread. Does not synchronize a device, invoke callbacks or allocate.
+    /// <returns>The selected population, current or peak bytes, frame rate, duration in seconds or submission/physical count.</returns>
+    /// <remarks>Safe on any thread. Prepared reads do not synchronize a device, invoke callbacks or allocate.
+    /// Static memory selectors share the process ledger used by <see cref="OS.GetStaticMemoryUsage"/> and
+    /// <see cref="OS.GetStaticMemoryPeakUsage"/>. Debug requires an instrumented Linux x64 CoreCLR or NativeAOT
+    /// runtime and matching native bundle. Release returns zero for both selectors.
+    /// The ledger includes dynamic and frozen managed objects and tracked native CPU payloads. It excludes
+    /// GPU storage, stacks, JIT code, unused GC capacity, allocator bookkeeping and allocations outside the ledger.
+    /// The peak survives release and includes ownership changes between reads. Conversion to <see cref="double"/>
+    /// may round byte counts above 2^53.
     /// Object selectors scan weak registrations or the path cache on demand, without forcing collection or taking
     /// scene ownership. They include queued and cancellation-pending objects until disposal commits; unreachable
     /// undisposed objects disappear after collection. Orphan counts remain available in Release builds. Concurrent
@@ -122,6 +133,8 @@ public sealed partial class Performance : ElectronObject
     /// GPU-authored capacity budgets and zero without an active renderer. Several reads do not form an atomic snapshot. Durations measure owner-side wall time, not device timestamps.</remarks>
     /// <exception cref="ArgumentOutOfRangeException">The monitor is undefined.</exception>
     /// <exception cref="NotSupportedException">A render-memory query has no compatible native driver/core adapter.</exception>
+    /// <exception cref="PlatformNotSupportedException">In Debug, the runtime or native bundle lacks compatible static memory accounting.</exception>
+    /// <exception cref="DllNotFoundException">In Debug, the static memory query cannot load the native bundle.</exception>
     /// <exception cref="OverflowException">The aggregate exceeds the supported signed count range.</exception>
     public static double GetMonitor(Monitor monitor) => Service.GetMonitorCore(monitor);
 
@@ -131,6 +144,8 @@ public sealed partial class Performance : ElectronObject
         Monitor.TimeProcess => AtomicFloatingPoint.Read(ref _processTime),
         Monitor.TimePhysicsProcess => AtomicFloatingPoint.Read(ref _physicsTime),
         Monitor.TimeNavigationProcess => AtomicFloatingPoint.Read(ref _navigationTime),
+        Monitor.MemoryStatic => OS.GetStaticMemoryUsage(),
+        Monitor.MemoryStaticMax => OS.GetStaticMemoryPeakUsage(),
         Monitor.MemoryMessageBufferMax => ObjectCensus.DeferredStoragePeak,
         Monitor.PipelineCompilationsCanvas => RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.PipelineCompilationsCanvas),
         Monitor.ObjectCount or Monitor.ObjectNodeCount or Monitor.ObjectOrphanNodeCount => ObjectCensus.Count(monitor),

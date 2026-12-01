@@ -3016,6 +3016,16 @@
       "reason": "ADR 0016: any-thread active AudioServer managed output-latency snapshot in seconds, zero before initialization/after closure/offline recording, without service/device preparation or native calls. Actual native output changes, worker/retirement races, offline context and zero warmed reads execute in AudioOutputTests. See docs/components/runtime-diagnostics.md#server-monitor-snapshots."
     },
     {
+      "godot": "Performance::enum_value:Monitor.MEMORY_STATIC",
+      "electron2d": "enumValue:Electron2D.Performance.Monitor.MemoryStatic()",
+      "reason": "Reads current bytes from OS.GetStaticMemoryUsage."
+    },
+    {
+      "godot": "Performance::enum_value:Monitor.MEMORY_STATIC_MAX",
+      "electron2d": "enumValue:Electron2D.Performance.Monitor.MemoryStaticMax()",
+      "reason": "Reads the process peak in bytes from OS.GetStaticMemoryPeakUsage."
+    },
+    {
       "godot": "Performance::enum_value:Monitor.MEMORY_MESSAGE_BUFFER_MAX",
       "electron2d": "enumValue:Electron2D.Performance.Monitor.MemoryMessageBufferMax()",
       "reason": "ADR 0016: actual managed allocation instrumentation for retained SceneTree deferred queue arrays and typed invocation objects/delegates, including captured/spare buffers, independent live trees and processing groups. Process-lifetime high-water publication excludes retired groups and disposed/collected owners from subsequent totals without retaining targets. Caller-owned graphs and pool bookkeeping are excluded. Public DeferredMemoryContract exercises growth/replacement, FIFO/error/worker delivery, lifetime and 256 zero owner/all-thread allocation cycles. See docs/components/runtime-diagnostics.md#deferred-message-memory."
@@ -7383,7 +7393,7 @@
         "class:Performance"
       ],
       "state": "Partial",
-      "reason": "Live timing/object/canvas/physics/navigation/audio/deferred-memory, canvas compilation and native render-allocation sources execute. Direct owned CPU native payloads now have an allocation-boundary current/peak ledger, including FAudio, FreeType FT_Memory and private ICU/PCRE2/MSDF callbacks, alignment, realloc failure preservation and transient peaks. Coherent managed-heap and remaining native composition remains open; GetMonitor, its enum and class stay Partial. The four other compilation categories are pinned 3D scene-renderer sources excluded by ADR 0004, not missing planar producers. See docs/coverage/performance-producers.md."
+      "reason": "Timing, object, canvas, physics, navigation, audio, deferred memory, native render allocation and canvas compilation sources execute. Static memory reads the shared OS ledger on the instrumented Linux x64 Debug profiles. Broader runtime and native accounting coverage remains open. ADR 0004 excludes four compilation categories owned by the pinned 3D renderer. See docs/coverage/performance-producers.md."
     },
     {
       "godot": [
@@ -7415,8 +7425,8 @@
         "Performance::enum_value:Monitor.MEMORY_STATIC",
         "Performance::enum_value:Monitor.MEMORY_STATIC_MAX"
       ],
-      "state": "Unimplemented",
-      "reason": "Trigger: actual coherent managed/native current and peak allocation producers with explicit lifetime. Deferred-message retained capacity and the direct owned native payload ledger, including FreeType-owned callback allocations, execute independently. See the [qualified profile and remaining producer gaps](../performance-producers.md#direct-owned-native-storage). A sampled GC size, process RSS or sum of unrelated domain peaks does not establish total current/peak semantics."
+      "state": "Partial",
+      "reason": "ADR 0016: Debug reads current and process-lifetime peak bytes of simultaneous managed and tracked native CPU allocation from the shared OS ledger. Release returns zero. Compatible accounting requires the Linux x64 CoreCLR or NativeAOT .NET 10.0.15 profile and matching native bundle. Missing accounting fails explicitly. Other RIDs, GC modes and untracked allocation domains remain outside qualification. See docs/components/runtime-diagnostics.md#static-memory."
     },
     {
       "godot": [

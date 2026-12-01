@@ -2,13 +2,13 @@
 
 The [owned SDL source profile](../../tools/sdl-native/README.md) contributes
 SDL_malloc payload through original pure-C allocation functions from first use.
-It is a selected producer domain; stock package delivery, provider allocations
-and composed managed/native memory monitors remain open. See the
+It is a selected producer domain. Stock delivery of this SDL profile and
+untracked provider allocations remain open. See the
 [producer evidence](../coverage/performance-producers.md#sdl-original-allocation-source-domain-2026-10-29).
 
 [Object lifetime monitors](object-lifetime-monitors.md) add live object, cached-resource, attached-node and orphan-node populations without owning targets, forcing collection or opening a native device.
 
-Last updated: 2026-10-29
+Last updated: 2026-12-01
 
 [Frame timing monitors](frame-monitors.md) add four actual Engine producers: FPS and per-window peak process, physics-step and navigation durations. They retain independent cached reads and explicit reset, error, presentation and direct-host boundaries.
 
@@ -25,7 +25,24 @@ publication receives `PlatformNotSupportedException` from the combined read.
 The total covers managed objects and registered native allocation domains.
 Allocator padding and metadata, GPU resources, unused GC space, stacks, JIT
 code, profiler bookkeeping and allocations outside the native ledger are
-outside this measurement. The public memory selectors remain separate.
+outside this measurement.
+
+## Static memory
+
+`Performance.Monitor.MemoryStatic` (4) reads current bytes and
+`Performance.Monitor.MemoryStaticMax` (5) reads the process-lifetime peak of
+simultaneous tracked allocation bytes. In Debug both delegate to the [OS
+memory queries](../classes/OS.md) over the same ledger. The peak survives
+collection and native frees, including allocations retired between monitor
+reads. The two calls are independent reads. Their `double` results can round
+byte counts above 2^53.
+
+The [Linux x64 package profile](../../tools/runtime-native/memory/README.md)
+uses .NET 10.0.15 CoreCLR or NativeAOT with workstation GC, concurrent GC
+disabled and the matching native bundle. Debug throws
+`PlatformNotSupportedException` when the runtime or bundle lacks compatible
+accounting, or `DllNotFoundException` when the bundle cannot load. Both
+selectors return zero in Release.
 
 ## Deferred message memory
 
@@ -71,7 +88,7 @@ adds the session-cumulative successful canvas graphics-pipeline creation count,
 independently of completed-frame statistics and their publication window.
 Performance and RenderingServer share the same atomic producer, including
 initialization, cache hits/retirement, error and teardown semantics. Other source
-categories are pinned 3D scene-renderer sources excluded by ADR 0004; current/peak runtime allocation memory remains open. See the [producer audit](../coverage/performance-producers.md).
+categories are pinned 3D scene-renderer sources excluded by ADR 0004. See the [producer audit](../coverage/performance-producers.md).
 
 ## Scope and owned types
 
@@ -103,7 +120,7 @@ monitor introduces no periodic sampler or stale-value cache of its own.
 
 Both families permit prepared reads on any thread with no managed allocation.
 First use may initialize managed service metadata; it opens no native device.
-These selectors do not complete current/peak runtime allocation memory. The other pinned pipeline categories belong to excluded 3D scene producers, as traced in the [producer audit](../coverage/performance-producers.md). Native render memory has its own [executing producer](render-memory.md). Performance/GetMonitor and
+The other pinned pipeline categories belong to excluded 3D scene producers, as traced in the [producer audit](../coverage/performance-producers.md). Native render memory has its own [executing producer](render-memory.md). Performance/GetMonitor and
 its enum remain Partial in the full declaration audit.
 
 The source reference is pinned [Performance.xml](https://github.com/godotengine/godot/blob/ed1daf0bf001b61586d9930840f2f1394092c079/doc/classes/Performance.xml).
@@ -155,4 +172,4 @@ Other built-in producers remain separate coverage dependencies. No debugger char
 
 ## Native render allocation memory
 
-See [native render memory](render-memory.md) for actual allocation regions, retained physical reservation, shared compute/physics leases, compatibility ownership and explicit native-adapter limits. Performance.GetMonitor retains its separate current/peak runtime-allocation gaps; the [producer audit](../coverage/performance-producers.md) distinguishes excluded 3D compilation sources.
+See [native render memory](render-memory.md) for actual allocation regions, retained physical reservation, shared compute/physics leases, compatibility ownership and explicit native-adapter limits. [Static memory](#static-memory) has a separate CPU and managed accounting scope.

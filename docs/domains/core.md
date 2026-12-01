@@ -299,7 +299,7 @@ NativeLibraries resolves the packaged SPIRV-Cross shared library directly for co
 [Performance](../classes/Performance.md) is a permanent retained Engine service with
 static GetMonitor access. Its physical producers read completed CPU/GPU
 [physics statistics](../components/physics-statistics.md) on any thread without
-allocating or synchronizing devices. [Deferred message memory](../components/runtime-diagnostics.md#deferred-message-memory) instruments actual retained queue/typed-slot growth and publishes a process-lifetime peak. [Canvas pipeline compilation](../components/canvas-counters.md#canvas-pipeline-compilation) adds successful canvas-owned native creation counts independently of frame completion. Total current/peak memory, renderer memory and other compilation sources remain open coverage obligations; typed custom monitors execute separately.
+allocating or synchronizing devices. [Static memory](../components/runtime-diagnostics.md#static-memory) reads the current and peak bytes of the shared allocation ledger on the compatible Debug profile. [Deferred message memory](../components/runtime-diagnostics.md#deferred-message-memory) instruments actual retained queue/typed-slot growth and publishes a separate process-lifetime peak. [Canvas pipeline compilation](../components/canvas-counters.md#canvas-pipeline-compilation) adds successful canvas-owned native creation counts independently of frame completion.
 
 WorkerThreadPool schedules synchronized or independently owned data computations. It does not grant scene/render thread access: the executable WorkerRoutes consumer publishes through SceneTree.Defer. Threaded ResourceLoader, asynchronous baking and their ownership/cancellation contracts remain separate consumers under ADR 0104.
 
