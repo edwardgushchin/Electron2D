@@ -117,23 +117,112 @@ Player (CharacterBody)
 
 <a id="installation"></a>
 
-安装 [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 和 Git，然后在 Windows、Linux 或 macOS 上运行示例：
+请使用 Windows x64、PowerShell 和 x64 版 [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)。请选择路径较短的空目录作为工作目录，并确保有写入权限，例如 `C:\e2d`。这样可以给克隆和构建生成的长路径留出余量。在该目录中创建控制台项目，再任选一种方式接入 Electron2D。两种方式都需要访问 NuGet.org。
 
-```bash
-git clone https://github.com/edwardgushchin/Electron2D.git
-cd Electron2D
-dotnet run --project examples/CharacterMovement
+```powershell
+dotnet new console --framework net10.0 --output FirstGame --no-restore
 ```
 
-程序将打开一个角色位于网格上的场景。使用方向键移动；修改 `Player.cs` 中的速度后再次运行示例。
+### 从 NuGet 安装
+
+在同一工作目录下进入 `FirstGame`，添加已发布的 [Electron2D](https://www.nuget.org/packages/Electron2D/0.2.0-alpha) 和 [Electron2D.Windows](https://www.nuget.org/packages/Electron2D.Windows/0.2.0-alpha) 包，版本均为 `0.2.0-alpha`。
+
+```powershell
+cd FirstGame
+dotnet add package Electron2D --version 0.2.0-alpha --no-restore
+dotnet add package Electron2D.Windows --version 0.2.0-alpha --no-restore
+dotnet restore -r win-x64 --source https://api.nuget.org/v3/index.json -warnaserror:NU1603
+```
+
+### 从 Git 源码构建
+
+安装 Git、带 pip 的 Python 3.12、CMake 4.x、Ninja、Windows 原生 Perl（例如 Strawberry Perl），以及包含 **使用 C++ 的桌面开发** 工作负载和 Windows SDK 的 Visual Studio Build Tools。构建过程还会从 GitHub 下载锁定版本的源码。打开 x64 Developer PowerShell，确保这些工具都在 `PATH` 中。从包含 `FirstGame` 的目录把 `main` 分支克隆到项目旁边，再进入克隆目录。
+
+```powershell
+git clone -c core.longpaths=true --branch main --single-branch https://github.com/edwardgushchin/Electron2D.git
+cd Electron2D
+```
+
+在克隆根目录中，安装锁定版本的 Python 依赖，还原该克隆所用的 SDL 包，并构建 Windows x64 原生库。将引擎和原生库打包到同一个本地包源，两个包都使用本地版本号 `0.0.0-quickstart`。
+
+```powershell
+python -m pip install --require-hashes -r tools/native/requirements-windows.txt
+dotnet restore Electron2D.csproj -r win-x64 -p:Electron2DBuildNativeFromSource=true
+$sdl = dotnet msbuild Electron2D.csproj -getProperty:PkgSDL3-CS_Windows -p:RuntimeIdentifier=win-x64 -p:Electron2DBuildNativeFromSource=true
+python -B tools/native/build_windows.py win-x64 (Join-Path $sdl 'runtimes/win-x64/native/SDL3.dll') bin/native-artifacts
+dotnet pack Electron2D.csproj -c Release -p:Electron2DVersion=0.0.0-quickstart -o bin/quickstart-feed
+dotnet pack tools/native/Native.csproj -c Release -p:NativePackagePlatform=Windows -p:NativePackageRIDs=win-x64 -p:Electron2DVersion=0.0.0-quickstart -o bin/quickstart-feed
+```
+
+从克隆根目录回到 `FirstGame`。添加这两个本地版本的包，并从本地包源和 NuGet.org 还原依赖。还原时使用项目内的包目录，使此构建与全局缓存分开。
+
+```powershell
+cd ../FirstGame
+dotnet add package Electron2D --version 0.0.0-quickstart --no-restore
+dotnet add package Electron2D.Windows --version 0.0.0-quickstart --no-restore
+dotnet restore -r win-x64 --source ../Electron2D/bin/quickstart-feed --source https://api.nuget.org/v3/index.json --packages ./.packages -warnaserror:NU1603
+```
 
 <a id="examples"></a>
 
-![CharacterMovement：网格上的角色](docs/images/character-movement.png)
+### 编写游戏
+
+无论选择哪种安装方式，都将 `FirstGame/Program.cs` 的内容替换为以下代码。机器人由矩形绘制，项目无需额外的资源文件。
+
+```csharp
+using Electron2D;
+
+using var window = new Window
+{
+    Title = "Electron2D Quick Start",
+    Size = new(640, 360),
+    Unresizable = true
+};
+window.Ready += _ => RenderingServer.SetDefaultClearColor(Color.FromHTML("#192337"));
+window.AddChild(new Robot { Position = new(320, 180) });
+Engine.MaxFPS = 60;
+return Engine.Run(window);
+
+sealed class Robot : Entity
+{
+    protected override void OnReady()
+    {
+        ProcessEnabled = true;
+        Draw += DrawRobot;
+    }
+
+    protected override void OnProcess(double delta)
+    {
+        var direction = Input.GetVector("ui_left", "ui_right", "ui_up", "ui_down");
+        var next = Position + direction.Normalized() * (160f * (float)delta);
+        Position = next.Clamp(new Vector2(30, 42), new Vector2(610, 318));
+    }
+
+    private static void DrawRobot(CanvasItem canvas)
+    {
+        var shell = Color.FromHTML("#72E2CA");
+        var face = Color.FromHTML("#192337");
+        canvas.DrawRect(new(-2, -36, 4, 14), shell);
+        canvas.DrawRect(new(-5, -40, 10, 7), Color.FromHTML("#FFD166"));
+        canvas.DrawRect(new(-26, -24, 52, 50), shell);
+        canvas.DrawRect(new(-15, -12, 8, 9), face);
+        canvas.DrawRect(new(7, -12, 8, 9), face);
+        canvas.DrawRect(new(-9, 8, 18, 4), face);
+        canvas.DrawRect(new(-20, 26, 10, 10), shell);
+        canvas.DrawRect(new(10, 26, 10, 10), shell);
+    }
+}
+```
 
 <a id="use-electron2d-in-your-game"></a>
 
-创建自己的游戏，以及在手机、电视或浏览器中运行的方法，见 [CharacterMovement 指南](examples/CharacterMovement/README.md)。
+### 运行游戏
+
+在 `FirstGame` 中运行 Windows x64 版项目。Electron2D 会打开一个 640 × 360 的窗口。将焦点切换到该窗口，然后按方向键移动机器人。
+
+```powershell
+dotnet run -r win-x64 --no-restore
+```
 
 <a id="platforms"></a>
 

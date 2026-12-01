@@ -117,23 +117,112 @@ Player (CharacterBody)
 
 <a id="installation"></a>
 
-Установите [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) и Git. Затем запустите пример на Windows, Linux или macOS:
+Понадобятся Windows x64, PowerShell и x64-версия [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Выберите пустой рабочий каталог с коротким путём и правом записи, например `C:\e2d`. Короткий путь нужен для инструментов, которые работают с глубоко вложенными файлами. Создайте в нём консольный проект, затем выберите один из двух способов подключения Electron2D. Для обоих нужен доступ к NuGet.org.
 
-```bash
-git clone https://github.com/edwardgushchin/Electron2D.git
-cd Electron2D
-dotnet run --project examples/CharacterMovement
+```powershell
+dotnet new console --framework net10.0 --output FirstGame --no-restore
 ```
 
-Откроется сцена с персонажем на сетке. Двигайтесь стрелками; измените скорость в `Player.cs` и запустите пример снова.
+### Установка из NuGet
+
+Из того же рабочего каталога перейдите в `FirstGame` и добавьте опубликованные пакеты [Electron2D](https://www.nuget.org/packages/Electron2D/0.2.0-alpha) и [Electron2D.Windows](https://www.nuget.org/packages/Electron2D.Windows/0.2.0-alpha) версии `0.2.0-alpha`.
+
+```powershell
+cd FirstGame
+dotnet add package Electron2D --version 0.2.0-alpha --no-restore
+dotnet add package Electron2D.Windows --version 0.2.0-alpha --no-restore
+dotnet restore -r win-x64 --source https://api.nuget.org/v3/index.json -warnaserror:NU1603
+```
+
+### Сборка из Git
+
+Установите Git, Python 3.12 с pip, CMake 4.x, Ninja, нативный Perl для Windows (например, Strawberry Perl) и Visual Studio Build Tools с рабочей нагрузкой **Разработка классических приложений на C++** и Windows SDK. Для сборки также нужен доступ к GitHub, откуда загружаются исходники зафиксированных версий. Откройте x64 Developer PowerShell с этими инструментами в `PATH`. Из каталога, в котором находится `FirstGame`, клонируйте `main` рядом с ним и перейдите в клон.
+
+```powershell
+git clone -c core.longpaths=true --branch main --single-branch https://github.com/edwardgushchin/Electron2D.git
+cd Electron2D
+```
+
+В корне клона установите зафиксированную зависимость Python, восстановите пакет SDL и соберите нативные библиотеки для Windows x64. Упакуйте движок и нативные библиотеки в один локальный источник NuGet. Оба пакета получат локальную версию `0.0.0-quickstart`.
+
+```powershell
+python -m pip install --require-hashes -r tools/native/requirements-windows.txt
+dotnet restore Electron2D.csproj -r win-x64 -p:Electron2DBuildNativeFromSource=true
+$sdl = dotnet msbuild Electron2D.csproj -getProperty:PkgSDL3-CS_Windows -p:RuntimeIdentifier=win-x64 -p:Electron2DBuildNativeFromSource=true
+python -B tools/native/build_windows.py win-x64 (Join-Path $sdl 'runtimes/win-x64/native/SDL3.dll') bin/native-artifacts
+dotnet pack Electron2D.csproj -c Release -p:Electron2DVersion=0.0.0-quickstart -o bin/quickstart-feed
+dotnet pack tools/native/Native.csproj -c Release -p:NativePackagePlatform=Windows -p:NativePackageRIDs=win-x64 -p:Electron2DVersion=0.0.0-quickstart -o bin/quickstart-feed
+```
+
+Из корня клона вернитесь в `FirstGame`. Добавьте пакеты локальной версии и восстановите зависимости из локального источника и с NuGet.org. Пакеты сохранятся в каталоге проекта отдельно от общего кэша.
+
+```powershell
+cd ../FirstGame
+dotnet add package Electron2D --version 0.0.0-quickstart --no-restore
+dotnet add package Electron2D.Windows --version 0.0.0-quickstart --no-restore
+dotnet restore -r win-x64 --source ../Electron2D/bin/quickstart-feed --source https://api.nuget.org/v3/index.json --packages ./.packages -warnaserror:NU1603
+```
 
 <a id="examples"></a>
 
-![CharacterMovement: персонаж на сетке](docs/images/character-movement.png)
+### Код игры
+
+Замените содержимое `FirstGame/Program.cs` этим кодом. Он подходит для обоих способов. Робот нарисован прямоугольниками, поэтому файлы ресурсов не нужны.
+
+```csharp
+using Electron2D;
+
+using var window = new Window
+{
+    Title = "Electron2D Quick Start",
+    Size = new(640, 360),
+    Unresizable = true
+};
+window.Ready += _ => RenderingServer.SetDefaultClearColor(Color.FromHTML("#192337"));
+window.AddChild(new Robot { Position = new(320, 180) });
+Engine.MaxFPS = 60;
+return Engine.Run(window);
+
+sealed class Robot : Entity
+{
+    protected override void OnReady()
+    {
+        ProcessEnabled = true;
+        Draw += DrawRobot;
+    }
+
+    protected override void OnProcess(double delta)
+    {
+        var direction = Input.GetVector("ui_left", "ui_right", "ui_up", "ui_down");
+        var next = Position + direction.Normalized() * (160f * (float)delta);
+        Position = next.Clamp(new Vector2(30, 42), new Vector2(610, 318));
+    }
+
+    private static void DrawRobot(CanvasItem canvas)
+    {
+        var shell = Color.FromHTML("#72E2CA");
+        var face = Color.FromHTML("#192337");
+        canvas.DrawRect(new(-2, -36, 4, 14), shell);
+        canvas.DrawRect(new(-5, -40, 10, 7), Color.FromHTML("#FFD166"));
+        canvas.DrawRect(new(-26, -24, 52, 50), shell);
+        canvas.DrawRect(new(-15, -12, 8, 9), face);
+        canvas.DrawRect(new(7, -12, 8, 9), face);
+        canvas.DrawRect(new(-9, 8, 18, 4), face);
+        canvas.DrawRect(new(-20, 26, 10, 10), shell);
+        canvas.DrawRect(new(10, 26, 10, 10), shell);
+    }
+}
+```
 
 <a id="use-electron2d-in-your-game"></a>
 
-Создание собственной игры и запуск на телефоне, телевизоре или в браузере описаны в [руководстве CharacterMovement](examples/CharacterMovement/README.md).
+### Запуск игры
+
+Запустите проект из каталога `FirstGame` для Windows x64. Откроется окно Electron2D размером 640 × 360. Переведите фокус в окно и двигайте робота стрелками.
+
+```powershell
+dotnet run -r win-x64 --no-restore
+```
 
 <a id="platforms"></a>
 
