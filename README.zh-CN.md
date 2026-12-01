@@ -117,7 +117,7 @@ Player (CharacterBody)
 
 <a id="installation"></a>
 
-请使用 Windows x64、PowerShell 和 x64 版 [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)。请选择路径较短的空目录作为工作目录，并确保有写入权限，例如 `C:\e2d`。这样可以给克隆和构建生成的长路径留出余量。在该目录中创建控制台项目，再任选一种方式接入 Electron2D。两种方式都需要访问 NuGet.org。
+请使用 Windows x64、PowerShell 和 x64 版 [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)，并确保可以访问 NuGet.org。在有写入权限的目录中创建控制台项目。
 
 ```powershell
 dotnet new console --framework net10.0 --output FirstGame --no-restore
@@ -134,82 +134,79 @@ dotnet add package Electron2D.Windows --version 0.2.0-alpha --no-restore
 dotnet restore -r win-x64 --source https://api.nuget.org/v3/index.json -warnaserror:NU1603
 ```
 
-### 从 Git 源码构建
-
-安装 Git、带 pip 的 Python 3.12、CMake 4.x、Ninja、Windows 原生 Perl（例如 Strawberry Perl），以及包含 **使用 C++ 的桌面开发** 工作负载和 Windows SDK 的 Visual Studio Build Tools。构建过程还会从 GitHub 下载锁定版本的源码。打开 x64 Developer PowerShell，确保这些工具都在 `PATH` 中。从包含 `FirstGame` 的目录把 `main` 分支克隆到项目旁边，再进入克隆目录。
-
-```powershell
-git clone -c core.longpaths=true --branch main --single-branch https://github.com/edwardgushchin/Electron2D.git
-cd Electron2D
-```
-
-在克隆根目录中，安装锁定版本的 Python 依赖，还原该克隆所用的 SDL 包，并构建 Windows x64 原生库。将引擎和原生库打包到同一个本地包源，两个包都使用本地版本号 `0.0.0-quickstart`。
-
-```powershell
-python -m pip install --require-hashes -r tools/native/requirements-windows.txt
-dotnet restore Electron2D.csproj -r win-x64 -p:Electron2DBuildNativeFromSource=true
-$sdl = dotnet msbuild Electron2D.csproj -getProperty:PkgSDL3-CS_Windows -p:RuntimeIdentifier=win-x64 -p:Electron2DBuildNativeFromSource=true
-python -B tools/native/build_windows.py win-x64 (Join-Path $sdl 'runtimes/win-x64/native/SDL3.dll') bin/native-artifacts
-dotnet pack Electron2D.csproj -c Release -p:Electron2DVersion=0.0.0-quickstart -o bin/quickstart-feed
-dotnet pack tools/native/Native.csproj -c Release -p:NativePackagePlatform=Windows -p:NativePackageRIDs=win-x64 -p:Electron2DVersion=0.0.0-quickstart -o bin/quickstart-feed
-```
-
-从克隆根目录回到 `FirstGame`。添加这两个本地版本的包，并从本地包源和 NuGet.org 还原依赖。还原时使用项目内的包目录，使此构建与全局缓存分开。
-
-```powershell
-cd ../FirstGame
-dotnet add package Electron2D --version 0.0.0-quickstart --no-restore
-dotnet add package Electron2D.Windows --version 0.0.0-quickstart --no-restore
-dotnet restore -r win-x64 --source ../Electron2D/bin/quickstart-feed --source https://api.nuget.org/v3/index.json --packages ./.packages -warnaserror:NU1603
-```
-
 <a id="examples"></a>
 
 ### 编写游戏
 
-无论选择哪种安装方式，都将 `FirstGame/Program.cs` 的内容替换为以下代码。机器人由矩形绘制，项目无需额外的资源文件。
+将你的 PNG 图像保存为 `FirstGame/player.png`，与 `Program.cs` 放在一起。游戏会从运行它的 `FirstGame` 目录加载图像。将 `Program.cs` 的内容替换为下面的代码。
 
 ```csharp
 using Electron2D;
 
+const int windowWidth = 640;
+const int windowHeight = 360;
+const int maxFramesPerSecond = 60;
+
+// Sprite borrows the texture. Declare it first so the window and its sprite are disposed first.
+using var playerTexture = LoadPlayerTexture("player.png");
 using var window = new Window
 {
     Title = "Electron2D Quick Start",
-    Size = new(640, 360),
+    Size = new(windowWidth, windowHeight),
     Unresizable = true
 };
+
+// Rendering services are available when the window is ready.
 window.Ready += _ => RenderingServer.SetDefaultClearColor(Color.FromHTML("#192337"));
-window.AddChild(new Robot { Position = new(320, 180) });
-Engine.MaxFPS = 60;
+window.AddChild(new Player(playerTexture, new Vector2(windowWidth, windowHeight)));
+
+Engine.MaxFPS = maxFramesPerSecond;
 return Engine.Run(window);
 
-sealed class Robot : Entity
+static ImageTexture LoadPlayerTexture(string fileName)
 {
+    using var image = Image.LoadFromFile(fileName);
+
+    // The texture copies the pixels, so the decoded image can be disposed here.
+    return ImageTexture.CreateFromImage(image);
+}
+
+sealed class Player : Sprite
+{
+    private const float MoveSpeed = 160f;
+    private const float MaxSizeInPixels = 80f;
+    private readonly Vector2 _minPosition;
+    private readonly Vector2 _maxPosition;
+
+    public Player(ImageTexture texture, Vector2 playAreaSize)
+    {
+        Texture = texture;
+        Centered = true;
+        Position = playAreaSize * 0.5f;
+
+        var imageSize = new Vector2(texture.GetWidth(), texture.GetHeight());
+        var scale = MathF.Min(1f, MaxSizeInPixels / MathF.Max(imageSize.X, imageSize.Y));
+        Scale = new Vector2(scale, scale);
+
+        // Clamp the center using the sprite's scaled half-size so its edges stay in view.
+        var halfSize = imageSize * (scale * 0.5f);
+        _minPosition = halfSize;
+        _maxPosition = playAreaSize - halfSize;
+    }
+
     protected override void OnReady()
     {
+        // Once the sprite joins the scene, opt in to frame updates for keyboard input.
         ProcessEnabled = true;
-        Draw += DrawRobot;
     }
 
     protected override void OnProcess(double delta)
     {
         var direction = Input.GetVector("ui_left", "ui_right", "ui_up", "ui_down");
-        var next = Position + direction.Normalized() * (160f * (float)delta);
-        Position = next.Clamp(new Vector2(30, 42), new Vector2(610, 318));
-    }
 
-    private static void DrawRobot(CanvasItem canvas)
-    {
-        var shell = Color.FromHTML("#72E2CA");
-        var face = Color.FromHTML("#192337");
-        canvas.DrawRect(new(-2, -36, 4, 14), shell);
-        canvas.DrawRect(new(-5, -40, 10, 7), Color.FromHTML("#FFD166"));
-        canvas.DrawRect(new(-26, -24, 52, 50), shell);
-        canvas.DrawRect(new(-15, -12, 8, 9), face);
-        canvas.DrawRect(new(7, -12, 8, 9), face);
-        canvas.DrawRect(new(-9, 8, 18, 4), face);
-        canvas.DrawRect(new(-20, 26, 10, 10), shell);
-        canvas.DrawRect(new(10, 26, 10, 10), shell);
+        // Multiply pixels per second by elapsed seconds to get this frame's distance in pixels.
+        var displacement = direction.Normalized() * (MoveSpeed * (float)delta);
+        Position = (Position + displacement).Clamp(_minPosition, _maxPosition);
     }
 }
 ```
@@ -218,7 +215,7 @@ sealed class Robot : Entity
 
 ### 运行游戏
 
-在 `FirstGame` 中运行 Windows x64 版项目。Electron2D 会打开一个 640 × 360 的窗口。将焦点切换到该窗口，然后按方向键移动机器人。
+在 `FirstGame` 中运行 Windows x64 版项目。Electron2D 会打开一个 640 × 360 的窗口，并将你的图像显示为精灵。将焦点切换到该窗口，然后按方向键移动精灵。
 
 ```powershell
 dotnet run -r win-x64 --no-restore

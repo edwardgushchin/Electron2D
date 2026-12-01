@@ -117,7 +117,7 @@ Ordinary development and game builds do not require an agent.
 
 <a id="installation"></a>
 
-Use Windows x64, PowerShell and the x64 [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Choose a short, empty working directory you can write to, such as `C:\e2d`. This leaves room for long paths in the Git checkout and build. Create a console project, then choose one of the two ways to add Electron2D. Both need access to NuGet.org.
+Use Windows x64, PowerShell and the x64 [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Create a console project in a folder you can write to. You’ll need access to NuGet.org.
 
 ```powershell
 dotnet new console --framework net10.0 --output FirstGame --no-restore
@@ -134,82 +134,79 @@ dotnet add package Electron2D.Windows --version 0.2.0-alpha --no-restore
 dotnet restore -r win-x64 --source https://api.nuget.org/v3/index.json -warnaserror:NU1603
 ```
 
-### Build from Git
-
-Install Git, Python 3.12 with pip, CMake 4.x, Ninja, a native Windows Perl such as Strawberry Perl, and Visual Studio Build Tools with the **Desktop development with C++** workload and Windows SDK. The build also downloads pinned sources from GitHub. Open an x64 Developer PowerShell with these tools on `PATH`. From the directory that contains `FirstGame`, clone `main` next to it and enter the clone.
-
-```powershell
-git clone -c core.longpaths=true --branch main --single-branch https://github.com/edwardgushchin/Electron2D.git
-cd Electron2D
-```
-
-From the root of the clone, install the pinned Python dependency, restore the clone’s SDL package and build the Windows x64 native libraries. Pack the managed engine and the Windows x64 native libraries into the same local feed. Both packages use the local version `0.0.0-quickstart`.
-
-```powershell
-python -m pip install --require-hashes -r tools/native/requirements-windows.txt
-dotnet restore Electron2D.csproj -r win-x64 -p:Electron2DBuildNativeFromSource=true
-$sdl = dotnet msbuild Electron2D.csproj -getProperty:PkgSDL3-CS_Windows -p:RuntimeIdentifier=win-x64 -p:Electron2DBuildNativeFromSource=true
-python -B tools/native/build_windows.py win-x64 (Join-Path $sdl 'runtimes/win-x64/native/SDL3.dll') bin/native-artifacts
-dotnet pack Electron2D.csproj -c Release -p:Electron2DVersion=0.0.0-quickstart -o bin/quickstart-feed
-dotnet pack tools/native/Native.csproj -c Release -p:NativePackagePlatform=Windows -p:NativePackageRIDs=win-x64 -p:Electron2DVersion=0.0.0-quickstart -o bin/quickstart-feed
-```
-
-From the root of the clone, switch back to `FirstGame`. Add the two local package versions and restore from the local feed and NuGet.org. Restore uses a project-local package directory so this build stays separate from the global cache.
-
-```powershell
-cd ../FirstGame
-dotnet add package Electron2D --version 0.0.0-quickstart --no-restore
-dotnet add package Electron2D.Windows --version 0.0.0-quickstart --no-restore
-dotnet restore -r win-x64 --source ../Electron2D/bin/quickstart-feed --source https://api.nuget.org/v3/index.json --packages ./.packages -warnaserror:NU1603
-```
-
 <a id="examples"></a>
 
 ### Write the game
 
-Replace `FirstGame/Program.cs` with this code for either setup. The robot is drawn from rectangles, so the project needs no asset files.
+Save your PNG image as `FirstGame/player.png`, next to `Program.cs`. The game loads it from the `FirstGame` directory you run it from. Replace the contents of `Program.cs` with the code below.
 
 ```csharp
 using Electron2D;
 
+const int windowWidth = 640;
+const int windowHeight = 360;
+const int maxFramesPerSecond = 60;
+
+// Sprite borrows the texture. Declare it first so the window and its sprite are disposed first.
+using var playerTexture = LoadPlayerTexture("player.png");
 using var window = new Window
 {
     Title = "Electron2D Quick Start",
-    Size = new(640, 360),
+    Size = new(windowWidth, windowHeight),
     Unresizable = true
 };
+
+// Rendering services are available when the window is ready.
 window.Ready += _ => RenderingServer.SetDefaultClearColor(Color.FromHTML("#192337"));
-window.AddChild(new Robot { Position = new(320, 180) });
-Engine.MaxFPS = 60;
+window.AddChild(new Player(playerTexture, new Vector2(windowWidth, windowHeight)));
+
+Engine.MaxFPS = maxFramesPerSecond;
 return Engine.Run(window);
 
-sealed class Robot : Entity
+static ImageTexture LoadPlayerTexture(string fileName)
 {
+    using var image = Image.LoadFromFile(fileName);
+
+    // The texture copies the pixels, so the decoded image can be disposed here.
+    return ImageTexture.CreateFromImage(image);
+}
+
+sealed class Player : Sprite
+{
+    private const float MoveSpeed = 160f;
+    private const float MaxSizeInPixels = 80f;
+    private readonly Vector2 _minPosition;
+    private readonly Vector2 _maxPosition;
+
+    public Player(ImageTexture texture, Vector2 playAreaSize)
+    {
+        Texture = texture;
+        Centered = true;
+        Position = playAreaSize * 0.5f;
+
+        var imageSize = new Vector2(texture.GetWidth(), texture.GetHeight());
+        var scale = MathF.Min(1f, MaxSizeInPixels / MathF.Max(imageSize.X, imageSize.Y));
+        Scale = new Vector2(scale, scale);
+
+        // Clamp the center using the sprite's scaled half-size so its edges stay in view.
+        var halfSize = imageSize * (scale * 0.5f);
+        _minPosition = halfSize;
+        _maxPosition = playAreaSize - halfSize;
+    }
+
     protected override void OnReady()
     {
+        // Once the sprite joins the scene, opt in to frame updates for keyboard input.
         ProcessEnabled = true;
-        Draw += DrawRobot;
     }
 
     protected override void OnProcess(double delta)
     {
         var direction = Input.GetVector("ui_left", "ui_right", "ui_up", "ui_down");
-        var next = Position + direction.Normalized() * (160f * (float)delta);
-        Position = next.Clamp(new Vector2(30, 42), new Vector2(610, 318));
-    }
 
-    private static void DrawRobot(CanvasItem canvas)
-    {
-        var shell = Color.FromHTML("#72E2CA");
-        var face = Color.FromHTML("#192337");
-        canvas.DrawRect(new(-2, -36, 4, 14), shell);
-        canvas.DrawRect(new(-5, -40, 10, 7), Color.FromHTML("#FFD166"));
-        canvas.DrawRect(new(-26, -24, 52, 50), shell);
-        canvas.DrawRect(new(-15, -12, 8, 9), face);
-        canvas.DrawRect(new(7, -12, 8, 9), face);
-        canvas.DrawRect(new(-9, 8, 18, 4), face);
-        canvas.DrawRect(new(-20, 26, 10, 10), shell);
-        canvas.DrawRect(new(10, 26, 10, 10), shell);
+        // Multiply pixels per second by elapsed seconds to get this frame's distance in pixels.
+        var displacement = direction.Normalized() * (MoveSpeed * (float)delta);
+        Position = (Position + displacement).Clamp(_minPosition, _maxPosition);
     }
 }
 ```
@@ -218,7 +215,7 @@ sealed class Robot : Entity
 
 ### Run the game
 
-From `FirstGame`, run the project for Windows x64. An Electron2D window opens at 640 × 360. Focus the window and use the arrow keys to move the robot.
+From `FirstGame`, run the project for Windows x64. An Electron2D window opens at 640 × 360 with your image as a sprite. Focus the window and use the arrow keys to move it.
 
 ```powershell
 dotnet run -r win-x64 --no-restore
