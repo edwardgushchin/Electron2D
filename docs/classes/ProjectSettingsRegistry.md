@@ -1,6 +1,6 @@
 # ProjectSettingsRegistry
 
-Last updated: 2026-11-14
+Last updated: 2026-12-01
 
 **Inherits:** [ElectronObject](ElectronObject.md)
 
@@ -54,6 +54,7 @@ The two directory variables are supplied by the caller. Creating or editing this
 | Member | Description |
 | --- | --- |
 | [`public System.Boolean AddCustomFeature(System.String feature)`](#member-8435da80d470) | Adds a custom feature to the process feature set. |
+| [`public void AddPropertyInfo<T>(ProjectSetting<T> setting, PropertyHint hint, string hintString = "")`](#member-c90d141bb7ea) | Sets the advisory hint for a registered setting. |
 | [`public System.Boolean CheckChangedSettingsInGroup(System.String prefix)`](#member-de0eb049ab4c) | Checks whether any changed setting starts with a category prefix. |
 | [`public System.Boolean ClearFeatureOverride<T>(ProjectSetting<T> setting, System.String feature)`](#member-5300f11cf467) | Removes one stored feature override. |
 | `public void ConfigurePaths(string projectRoot)` | Resets the project and selects [automatic user-data resolution](../components/project-settings.md#user-data-directory). |
@@ -723,6 +724,11 @@ Changes the value used by Electron2D.ProjectSettingsRegistry.Reset``1(Electron2D
 **Exception `T:System.InvalidOperationException`:** A different definition owns the same name or a load is running.
 
 **Exception `T:System.ObjectDisposedException`:** The registry is disposing or disposed.
+
+<a id="member-c90d141bb7ea"></a>
+### `public void AddPropertyInfo<T>(ProjectSetting<T> setting, PropertyHint hint, string hintString = "")`
+
+Sets or replaces the [advisory hint and text](../components/project-settings.md#metadata-and-persistence) for the exact registered `ProjectSetting<T>`. The text defaults to the empty string. An undefined hint or `PropertyHint.Max` throws `ArgumentOutOfRangeException`. A null definition or text throws `ArgumentNullException`. An absent name throws `KeyNotFoundException`. A different definition with the same name or an update during load or registration validation throws `InvalidOperationException`. A disposed registry throws `ObjectDisposedException`.
 
 <a id="member-888c9e7dbc01"></a>
 ### `public System.Void SetOrder<T>(ProjectSetting<T> setting, System.Int32 order)`

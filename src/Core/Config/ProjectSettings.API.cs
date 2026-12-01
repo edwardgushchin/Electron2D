@@ -287,6 +287,23 @@ public sealed partial class ProjectSettings
     /// <exception cref="Exception">A property-list listener throws after the order has changed.</exception>
     public new static void SetOrder<T>(ProjectSetting<T> setting, int order) where T : notnull => Service.SetOrderCore<T>(setting, order);
 
+    /// <summary>Sets the advisory property hint for a registered setting in this registry.</summary>
+    /// <remarks>New property descriptors for visible settings carry the hint. Hidden settings retain the hint until shown.
+    /// A changed hint or hint string synchronously notifies property-list listeners after commitment.
+    /// Repeating the same pair is silent. Values, feature overrides, and persistence are unaffected.</remarks>
+    /// <typeparam name="T">The non-null setting value type.</typeparam>
+    /// <param name="setting">The exact registered definition.</param>
+    /// <param name="hint">The presentation hint kind.</param>
+    /// <param name="hintString">Advisory text passed to tooling unchanged.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="setting"/> or <paramref name="hintString"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="hint"/> is undefined or is <see cref="PropertyHint.Max"/>.</exception>
+    /// <exception cref="KeyNotFoundException"><paramref name="setting"/> is not registered.</exception>
+    /// <exception cref="InvalidOperationException">A different definition owns the same name or a load or registration is being validated.</exception>
+    /// <exception cref="ObjectDisposedException">The registry is disposing or disposed.</exception>
+    /// <exception cref="Exception">A property-list listener throws after the metadata has changed.</exception>
+    public new static void AddPropertyInfo<T>(ProjectSetting<T> setting, PropertyHint hint, string hintString = "") where T : notnull =>
+        Service.AddPropertyInfoCore(setting, hint, hintString);
+
     /// <summary>Gets whether a setting should appear in a reduced basic-settings view.</summary>
     /// <typeparam name="T">The non-null setting value type.</typeparam>
     /// <param name="setting">The exact registered definition.</param>

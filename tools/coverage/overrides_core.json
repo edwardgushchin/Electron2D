@@ -1,5 +1,6 @@
 {
   "mappings": [
+    {"godot": "ProjectSettings::method:add_property_info(Dictionary:)", "electron2d": "method:Electron2D.ProjectSettings.AddPropertyInfo`1(ProjectSetting<T>,Electron2D.PropertyHint,System.String)", "reason": "Typed projection of the property-info dictionary."},
     {
       "godot": "OS::method:request_permission(String:)",
       "electron2d": "method:Electron2D.OS.RequestPermission(System.String)",
@@ -1843,6 +1844,7 @@
       "adr": "adr-0009"
     },
     {"electron2d": "T:Electron2D.ProjectSettingsRegistry", "reason": "Independent typed project-settings registry used by tools and unopened projects; its retained state also backs the static runtime service.", "adr": "ADR 0019 / ADR 0095"},
+    {"electron2d": "method:Electron2D.ProjectSettingsRegistry.AddPropertyInfo`1(ProjectSetting<T>,Electron2D.PropertyHint,System.String)", "reason": "Independent registry form of ProjectSettings.AddPropertyInfo for tools and unopened projects.", "adr": "ADR 0019 / ADR 0095"},
     {"electron2d": "event:Electron2D.ProjectSettingsRegistry.SettingsChanged()", "reason": "Independent typed project-settings registry used by tools and unopened projects; its retained state also backs the static runtime service.", "adr": "ADR 0019 / ADR 0095"},
     {"electron2d": "method:Electron2D.ProjectSettingsRegistry.AddCustomFeature(System.String)", "reason": "Independent typed project-settings registry used by tools and unopened projects; its retained state also backs the static runtime service.", "adr": "ADR 0019 / ADR 0095"},
     {"electron2d": "method:Electron2D.ProjectSettingsRegistry.CheckChangedSettingsInGroup(System.String)", "reason": "Independent typed project-settings registry used by tools and unopened projects; its retained state also backs the static runtime service.", "adr": "ADR 0019 / ADR 0095"},
@@ -2002,6 +2004,7 @@
     }
   ],
   "statusGroups": [
+    {"godot": ["ProjectSettings::method:add_property_info(Dictionary:)"], "state": "Implemented", "reason": "ADRs 0019/0095: the exact typed setting definition supplies the name and value type. Registry-local advisory hints appear in property descriptors and changed pairs notify tooling without affecting values, overrides or ConfigFile persistence. See docs/components/project-settings.md#metadata-and-persistence."},
     {"godot": ["DirAccess::method:create_temp(String:,bool:)"], "state": "Implemented", "reason": "ADR 0022: system temporary physical owner, empty prefix and keep=false defaults, portable prefix validation and unique BCL creation. Captured root ownership survives ChangeDir; deterministic disposal removes nested contents unless kept. Windows directory links are deleted nonrecursively without traversal before BCL tree deletion, avoiding junction unmount privileges. Public Windows x64 CLR checks cover exact Unicode, 32 concurrent owners, FileAccess I/O, listing snapshots, keep/current-directory combinations, observer failure/reentry, repeated disposal, missing roots and read-only cleanup errors. Foreign hosts, symbolic-link privilege, NativeAOT and release-package qualification remain separate; no hostile path-race protection. Evidence: .tasks/qa/T-0081/report.md."},
     {"godot": ["ProjectSettings::property:internationalization/locale/test", "ProjectSettings::property:internationalization/locale/fallback"], "state": "Implemented", "reason": "ADR0007 shared runtime normalization; typed validation and script-text persistence, trimmed startup alias/casing selection, real singular/plural primary/fallback lookup, reset/refusal and adjacent notification/reentry/allocation profiles pass under the CultureInfo boundary. Foreign-platform acceptance remains separate."},
     {"state": "Implemented", "reason": "ADRs 0019/0095: exact typed identity, first stored matching override, base/initial or built-in debug stdout fallback and live built-in/custom activation. Public and independent registry checks cover copies, persistence order, read silence, failures, reentry, concurrency and Engine timing on Windows CLR. NativeAOT and foreign hosts remain unverified.", "godot": ["ProjectSettings::method:get_setting_with_override(StringName:)"]},

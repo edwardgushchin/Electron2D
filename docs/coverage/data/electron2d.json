@@ -175701,6 +175701,35 @@
     "value": null
   },
   {
+    "id": "method:Electron2D.ProjectSettings.AddPropertyInfo\u00601(ProjectSetting\u003CT\u003E,Electron2D.PropertyHint,System.String)",
+    "kind": "method",
+    "declaringType": "Electron2D.ProjectSettings",
+    "name": "AddPropertyInfo",
+    "signature": "public static System.Void AddPropertyInfo\u003CT\u003E(ProjectSetting\u003CT\u003E setting, Electron2D.PropertyHint hint, System.String hintString = \u0022\u0022)",
+    "visibility": "public",
+    "baseType": null,
+    "interfaces": null,
+    "parameters": [
+      {
+        "name": "setting",
+        "type": "ProjectSetting\u003CT\u003E",
+        "default": null
+      },
+      {
+        "name": "hint",
+        "type": "Electron2D.PropertyHint",
+        "default": null
+      },
+      {
+        "name": "hintString",
+        "type": "System.String",
+        "default": "\u0022\u0022"
+      }
+    ],
+    "returnType": "System.Void",
+    "value": null
+  },
+  {
     "id": "method:Electron2D.ProjectSettings.CheckChangedSettingsInGroup(System.String)",
     "kind": "method",
     "declaringType": "Electron2D.ProjectSettings",
@@ -176502,6 +176531,35 @@
       }
     ],
     "returnType": "System.Boolean",
+    "value": null
+  },
+  {
+    "id": "method:Electron2D.ProjectSettingsRegistry.AddPropertyInfo\u00601(ProjectSetting\u003CT\u003E,Electron2D.PropertyHint,System.String)",
+    "kind": "method",
+    "declaringType": "Electron2D.ProjectSettingsRegistry",
+    "name": "AddPropertyInfo",
+    "signature": "public System.Void AddPropertyInfo\u003CT\u003E(ProjectSetting\u003CT\u003E setting, Electron2D.PropertyHint hint, System.String hintString = \u0022\u0022)",
+    "visibility": "public",
+    "baseType": null,
+    "interfaces": null,
+    "parameters": [
+      {
+        "name": "setting",
+        "type": "ProjectSetting\u003CT\u003E",
+        "default": null
+      },
+      {
+        "name": "hint",
+        "type": "Electron2D.PropertyHint",
+        "default": null
+      },
+      {
+        "name": "hintString",
+        "type": "System.String",
+        "default": "\u0022\u0022"
+      }
+    ],
+    "returnType": "System.Void",
     "value": null
   },
   {

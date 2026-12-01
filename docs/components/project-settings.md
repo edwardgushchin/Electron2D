@@ -1,6 +1,6 @@
 # Project settings component
 
-Last updated: 2026-11-14
+Last updated: 2026-12-01
 
 The [verbose stdout setting](diagnostics.md#verbose-stdout) uses the ordinary typed setting and feature override flow. Engine startup samples it for each lifecycle. The [frame-rate settings](engine-runtime.md#frame-rate-settings) use the same flow for window pacing and rate diagnostics.
 
@@ -62,7 +62,9 @@ Run the public registry and Engine frame checks with `ELECTRON2D_TEST_PROJECT_SE
 
 `GetOrder`, `SetOrder`, `SetAsBasic`, `SetAsInternal` and `SetRestartIfChanged` require the exact registered definition. Order accepts the full signed integer range; ties use ordinal names. Internal entries remain readable and persist normally but are omitted from ordinary name discovery and property descriptors. Basic and restart flags are host metadata; they do not change value validation or restart the host.
 
-An actual metadata change synchronously publishes `PropertyListChanged` after committing the flag/order and releasing the registry lock. Repeated values are silent. A callback can inspect or edit committed metadata; its exception propagates without rollback. Metadata changes leave the value version, unsaved-value tracking and `SettingsChanged` batch alone. Metadata belongs to the registry and is not serialized.
+Use [`AddPropertyInfo`](../classes/ProjectSettingsRegistry.md#member-c90d141bb7ea) with the exact registered definition to set or replace its advisory `PropertyHint` and text. New descriptors in `GetPropertyList()` expose the pair as `Hint` and `HintString`. The hint leaves the setting's type and validation intact. Hidden settings remain absent from the list and show their updated hint when made visible. Call `AddPropertyInfo(setting, PropertyHint.None)` to reset the hint and text.
+
+An actual metadata change synchronously publishes `PropertyListChanged` after committing the update and releasing the registry lock. Repeated values are silent. A callback can inspect or edit committed metadata. Its exception propagates without rollback. Metadata belongs to the registry, stays in memory across value loads, and leaves the value version, unsaved-value tracking, and `SettingsChanged` batch intact.
 
 `Save` and `SaveCustom` share the ConfigFile text writer: known settings are grouped by section in order/name order, each base followed by overrides in stored precedence order. Unknown keys follow known keys within each section, retaining their relative order; unknown sections retain their relative order after known sections. Base values equal to the current initial value are omitted; overrides are retained even when equal to an initial value. The receiver supplies its own definitions and initial values on reload. This is the accepted typed text format, irrespective of destination extension.
 

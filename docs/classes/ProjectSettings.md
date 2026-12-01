@@ -8,7 +8,7 @@ effective feature override only to an unassigned root Window before native
 creation. Explicit scene authoring wins; independent SubViewports retain their
 own HDR canvas policy.
 
-Last updated: 2026-11-16
+Last updated: 2026-12-01
 
 MovieWriterMixRate is ProjectSetting<int> for editor/movie_writer/mix_rate (48000 Hz, 1000..200000); MovieWriterSpeakerMode is ProjectSetting<AudioServer.SpeakerMode> for editor/movie_writer/speaker_mode (Stereo). MovieWriterVideoQuality is ProjectSetting<float> for editor/movie_writer/video_quality (0.75, finite 0..1); MovieWriterAudioBitDepth is ProjectSetting<int> for editor/movie_writer/audio_bit_depth (16, accepts 16 or 32). These are registered nonbasic settings, support feature overrides and are sampled by the built-in recording handler. See [movie writing](../components/movie-writing.md).
 
@@ -286,6 +286,7 @@ string resourcePath = ProjectSettings.GlobalizePath("res://levels/intro.scene");
 | [`public static IReadOnlyList<string> GetActiveFeatures()`](#m-electron2d-projectsettings-getactivefeatures) | Gets all active platform, build, architecture, and custom features. |
 | [`public static int GetOrder<T>(ProjectSetting<T> setting)`](#m-electron2d-projectsettings-getorder-1-electron2d-projectsetting-0) | Gets the persistence order assigned to a registered setting. |
 | [`public static void SetOrder<T>(ProjectSetting<T> setting, int order)`](#m-electron2d-projectsettings-setorder-1-electron2d-projectsetting-0-system-int32) | Changes the persistence and tooling order of a registered setting. |
+| [`public static void AddPropertyInfo<T>(ProjectSetting<T> setting, PropertyHint hint, string hintString = "")`](#m-electron2d-projectsettings-addpropertyinfo-1-electron2d-projectsetting-0-electron2d-propertyhint-system-string) | Sets the advisory hint for a registered runtime setting. |
 | [`public static bool IsBasic<T>(ProjectSetting<T> setting)`](#m-electron2d-projectsettings-isbasic-1-electron2d-projectsetting-0) | Gets whether a setting should appear in a reduced basic-settings view. |
 | [`public static void SetAsBasic<T>(ProjectSetting<T> setting, bool basic)`](#m-electron2d-projectsettings-setasbasic-1-electron2d-projectsetting-0-system-boolean) | Sets whether a setting should appear in a reduced basic-settings view. |
 | [`public static bool IsInternal<T>(ProjectSetting<T> setting)`](#m-electron2d-projectsettings-isinternal-1-electron2d-projectsetting-0) | Gets whether a setting is hidden from ordinary tooling discovery. |
@@ -1032,6 +1033,11 @@ Changes the persistence and tooling order of a registered setting.
 - `InvalidOperationException`: A different definition owns the same name or a load is running.
 - `ObjectDisposedException`: The registry is disposing or disposed.
 - `Exception`: A property-list listener throws after the order has changed.
+
+<a id="m-electron2d-projectsettings-addpropertyinfo-1-electron2d-projectsetting-0-electron2d-propertyhint-system-string"></a>
+### `public static void AddPropertyInfo<T>(ProjectSetting<T> setting, PropertyHint hint, string hintString = "")`
+
+Sets or replaces the advisory hint for an exact definition registered with the runtime service. Inspect the retained registry's `GetPropertyList()` for the updated descriptor. The [registry method](ProjectSettingsRegistry.md#member-c90d141bb7ea) documents the parameters and errors.
 
 <a id="m-electron2d-projectsettings-isbasic-1-electron2d-projectsetting-0"></a>
 ### `public static bool IsBasic<T>(ProjectSetting<T> setting)`

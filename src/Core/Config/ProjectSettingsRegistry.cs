@@ -743,6 +743,22 @@ public partial class ProjectSettingsRegistry : ElectronObject
     internal void SetOrderCore<T>(ProjectSetting<T> setting, int order)
     where T : notnull => UpdateMetadata(setting, entry => entry.Order = order, entry => entry.Order == order);
 
+    internal void AddPropertyInfoCore<T>(ProjectSetting<T> setting, PropertyHint hint, string hintString)
+        where T : notnull
+    {
+        if (!Enum.IsDefined(hint) || hint == PropertyHint.Max)
+            throw new ArgumentOutOfRangeException(nameof(hint));
+        ArgumentNullException.ThrowIfNull(hintString);
+
+        UpdateMetadata(setting,
+            entry =>
+            {
+                entry.Hint = hint;
+                entry.HintString = hintString;
+            },
+            entry => entry.Hint == hint && entry.HintString == hintString);
+    }
+
     internal bool IsBasicCore<T>(ProjectSetting<T> setting)
     where T : notnull => ReadMetadata(setting, entry => entry.IsBasic);
 
@@ -1759,6 +1775,10 @@ public partial class ProjectSettingsRegistry : ElectronObject
 
         internal bool RestartIfChanged { get; set; }
 
+        internal PropertyHint Hint { get; set; }
+
+        internal string HintString { get; set; } = "";
+
         internal bool IsBuiltIn { get; }
 
         internal List<string> OverrideFeatures { get; } = [];
@@ -1814,7 +1834,11 @@ public partial class ProjectSettingsRegistry : ElectronObject
                 Name,
                 owner => owner.GetCore(Setting),
                 (owner, value) => owner.SetCore(Setting, value),
-                owner => owner.GetInitialValue(Setting));
+                owner => owner.GetInitialValue(Setting))
+            {
+                Hint = Hint,
+                HintString = HintString
+            };
 
         internal override List<string> ValidateAndFindOverrides(ConfigFile document, IReadOnlyList<string> names)
         {

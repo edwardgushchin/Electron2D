@@ -50,9 +50,9 @@ The Android application host supplies [system back navigation](../components/win
 
 [Android app permissions](../components/main-loop.md#native-permission-results) use the active Activity for explicit single requests. Results reach the originating window's loop before its next frame hook. The granted-permission query reads the current application independently of the window.
 
-Last updated: 2026-11-30
+Last updated: 2026-12-01
 
-Project-settings metadata and atomic text saves share the [registry contract](../components/project-settings.md#metadata-and-persistence), verified by the public metadata/persistence fixture. Target-host qualification remains separate.
+Project-settings metadata includes registry-local descriptor hints. The [registry contract](../components/project-settings.md#metadata-and-persistence) describes tool discovery, metadata notifications, and atomic text saves. The public metadata and persistence fixture exercises these behaviors. Target-host qualification remains separate.
 
 [Custom object iteration](../components/object-lifecycle.md#custom-typed-iteration) uses the ordinary typed C# enumerator protocol on concrete compiled subclasses. Independent cursor state, readonly value retrieval, early exit/error cleanup and caller-owned lifetime guards preserve the applicable capability without a universal enumerable ElectronObject or dynamic value system.
 

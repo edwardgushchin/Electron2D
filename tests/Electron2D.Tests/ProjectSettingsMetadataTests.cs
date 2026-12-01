@@ -9,6 +9,8 @@ internal static class ProjectSettingsMetadataTests
         try
         {
             var user = Path.Combine(root.FullName, "user");
+            VerifyPropertyHints(root.FullName, user);
+            VerifyStaticPropertyHints(root.FullName, user);
             using var registry = new ProjectSettingsRegistry(root.FullName, user);
             var a = new ProjectSetting<int>("audit/a", 1);
             var b = new ProjectSetting<int>("audit/b", 2);
@@ -157,6 +159,146 @@ internal static class ProjectSettingsMetadataTests
         }
         finally { root.Delete(recursive: true); }
     }
+
+    private static void VerifyPropertyHints(string root, string user)
+    {
+        using var registry = new ProjectSettingsRegistry(root, user);
+        using var independent = new ProjectSettingsRegistry(root, user);
+        using var other = new ProjectSettingsRegistry(root, user);
+        var setting = new ProjectSetting<int>("audit/hinted", 1);
+        var foreign = new ProjectSetting<int>(setting.Name, 1);
+        var missing = new ProjectSetting<int>("audit/not_registered", 1);
+        registry.Register(setting);
+        independent.Register(setting);
+        other.Register(foreign);
+
+        registry.Set(setting, 7);
+        registry.SetFeatureOverride(setting, "first", 9);
+        registry.SetFeatureOverride(setting, "second", 10);
+        registry.Save();
+        registry.FlushChanges();
+        var projectFile = registry.ProjectFilePath;
+        var original = File.ReadAllBytes(projectFile);
+        var version = registry.Version;
+        var before = GetDescriptor(registry, setting);
+        var notifications = 0;
+        var visible = true;
+        var expectedHint = PropertyHint.Range;
+        var expectedText = "0,5";
+        registry.PropertyListChanged += sender =>
+        {
+            Check(ReferenceEquals(sender, registry), "Property hint changes notify the exact registry.");
+            notifications++;
+            if (visible)
+            {
+                var descriptor = GetDescriptor(registry, setting);
+                Check(descriptor.Hint == expectedHint && descriptor.HintString == expectedText,
+                    "A listener sees the committed hint pair.");
+                registry.AddPropertyInfo(setting, descriptor.Hint, descriptor.HintString);
+            }
+            else
+            {
+                Check(registry.GetPropertyList().All(property => property.Name != setting.Name),
+                    "Changing a hidden setting does not expose it.");
+            }
+        };
+
+        registry.AddPropertyInfo(setting, expectedHint, expectedText);
+        var first = GetDescriptor(registry, setting);
+        Check(first.GetValue(registry) == 7 && first.TryGetRevertValue(registry, out var initial) && initial == 1,
+            "The hinted descriptor keeps its typed value and revert access.");
+
+        expectedText = " 0,3,1 ";
+        registry.AddPropertyInfo(setting, expectedHint, expectedText);
+        registry.AddPropertyInfo(setting, expectedHint, expectedText);
+        Check(notifications == 2 && first.HintString == "0,5" &&
+              before.Hint == PropertyHint.None && before.HintString == "",
+            "Text-only changes notify once and existing descriptors keep their snapshots.");
+
+        Reject<ArgumentOutOfRangeException>(() => registry.AddPropertyInfo(setting, (PropertyHint)(-1)));
+        Reject<ArgumentOutOfRangeException>(() => registry.AddPropertyInfo(setting, PropertyHint.Max));
+        Reject<ArgumentNullException>(() => registry.AddPropertyInfo(setting, PropertyHint.Range, null!));
+        Reject<ArgumentNullException>(() => registry.AddPropertyInfo<int>(null!, PropertyHint.Range));
+        Reject<InvalidOperationException>(() => registry.AddPropertyInfo(foreign, PropertyHint.Range, "0,5"));
+        Reject<KeyNotFoundException>(() => registry.AddPropertyInfo(missing, PropertyHint.Range));
+        var afterFailure = GetDescriptor(registry, setting);
+        Check(notifications == 2 && afterFailure.Hint == expectedHint && afterFailure.HintString == expectedText,
+            "Rejected hint changes preserve committed metadata and stay silent.");
+
+        visible = false;
+        registry.SetAsInternal(setting, true);
+        expectedHint = PropertyHint.Enum;
+        registry.AddPropertyInfo(setting, expectedHint, expectedText);
+        registry.AddPropertyInfo(setting, expectedHint, expectedText);
+        visible = true;
+        registry.SetAsInternal(setting, false);
+        Check(notifications == 5, "A hidden hint change notifies once and is visible after unhiding.");
+
+        expectedHint = PropertyHint.None;
+        expectedText = "";
+        registry.AddPropertyInfo(setting, PropertyHint.None);
+        Check(notifications == 6 && GetDescriptor(independent, setting).Hint == PropertyHint.None &&
+              GetDescriptor(independent, setting).HintString == "",
+            "Hints can be reset and are local to each registry.");
+        Check(registry.Get(setting) == 7 && registry.GetWithOverride(setting, ["second", "first"]) == 9 &&
+              registry.GetWithOverride(setting, ["second"]) == 10 &&
+              registry.Version == version && registry.GetChangedSettings().Count == 0 && !registry.FlushChanges(),
+            "Hints do not edit values, override priority, versions or value notifications.");
+
+        expectedHint = PropertyHint.Range;
+        expectedText = "0,3";
+        registry.AddPropertyInfo(setting, expectedHint, expectedText);
+        Check(GetDescriptor(independent, setting).Hint == PropertyHint.None,
+            "An active hint does not appear in an independent registry with the same definition.");
+        registry.Save();
+        Check(File.ReadAllBytes(registry.ProjectFilePath).SequenceEqual(original),
+            "Saving with an active hint preserves the exact ConfigFile bytes.");
+        independent.Load();
+        Check(independent.Get(setting) == 7 && independent.GetWithOverride(setting, ["first"]) == 9 &&
+              GetDescriptor(independent, setting).Hint == PropertyHint.None,
+            "Loading restores values and overrides without importing hints.");
+        registry.Load();
+        Check(GetDescriptor(registry, setting).HintString == expectedText,
+            "Loading values into the same registry retains its in-memory hint.");
+        registry.Dispose();
+        Reject<ObjectDisposedException>(() => registry.AddPropertyInfo(setting, PropertyHint.Range));
+        File.Delete(projectFile);
+    }
+
+    private static void VerifyStaticPropertyHints(string root, string user)
+    {
+        var setting = new ProjectSetting<int>("audit/global_hint", 1);
+        using var independent = new ProjectSettingsRegistry(root, user);
+        independent.Register(setting);
+        ProjectSettings.Register(setting);
+        try
+        {
+            var runtime = Engine.GetSingleton<ProjectSettingsRegistry>(nameof(ProjectSettings));
+            ProjectSettings.AddPropertyInfo(setting, PropertyHint.Range, "0,5");
+            Check(GetDescriptor(runtime, setting).Hint == PropertyHint.Range &&
+                  GetDescriptor(runtime, setting).HintString == "0,5",
+                "The static API supplies metadata to the retained registry descriptor.");
+            ProjectSettings.AddPropertyInfo(setting, PropertyHint.Enum, "One:1,Two:2");
+            var descriptor = GetDescriptor(runtime, setting);
+            Check(descriptor.Hint == PropertyHint.Enum && descriptor.HintString == "One:1,Two:2" &&
+                  GetDescriptor(independent, setting).Hint == PropertyHint.None,
+                "The static API replaces hints in the runtime registry only.");
+            ProjectSettings.Unregister(setting);
+            ProjectSettings.Register(setting);
+            Check(GetDescriptor(runtime, setting).Hint == PropertyHint.None,
+                "A new registration starts without presentation metadata.");
+        }
+        finally
+        {
+            ProjectSettings.Unregister(setting);
+            ProjectSettings.FlushChanges();
+        }
+    }
+
+    private static PropertyDescriptor<ProjectSettingsRegistry, int> GetDescriptor(
+        ProjectSettingsRegistry registry, ProjectSetting<int> setting) =>
+        registry.GetPropertyList().OfType<PropertyDescriptor<ProjectSettingsRegistry, int>>()
+            .Single(property => property.Name == setting.Name);
 
     private static void Check(bool condition, string message)
     {
