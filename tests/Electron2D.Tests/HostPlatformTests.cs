@@ -68,18 +68,31 @@ internal static partial class HostPlatformTests
             OS.IsSandboxed();
         }
 
-        process.Refresh();
-        var before = process.HandleCount;
+        // The first Process.HandleCount snapshot can itself open a handle.
+        var before = ReadHandleCount(process.Handle);
         for (var i = 0; i < 1024; i++)
         {
             OS.IsSandboxed();
         }
 
-        process.Refresh();
-        var after = process.HandleCount;
+        var after = ReadHandleCount(process.Handle);
         Check(after <= before, $"Process handle count grew from {before} to {after}.");
         Console.WriteLine($"1024 public queries, process handles {before} -> {after}.");
     }
+
+    private static uint ReadHandleCount(nint processHandle)
+    {
+        if (GetProcessHandleCount(processHandle, out var count) == 0)
+        {
+            throw new Win32Exception(Marshal.GetLastPInvokeError());
+        }
+
+        return count;
+    }
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial int GetProcessHandleCount(nint process, out uint count);
 
     [LibraryImport("advapi32.dll", SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

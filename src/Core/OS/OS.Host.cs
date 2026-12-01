@@ -247,16 +247,26 @@ public sealed partial class OS
     }
     /// <summary>Reports whether the current application runs in a platform sandbox.</summary>
     /// <returns>On Windows, whether the current process token identifies an AppContainer.
-    /// On Linux, whether Flatpak, the complete Snap environment or a host container-manager marker is present.</returns>
-    /// <remarks>Checks are live and independent of DisplayServer initialization.</remarks>
+    /// On Linux, whether Flatpak, the complete Snap environment or a host container-manager marker is present.
+    /// On Android, true for a confirmed application, isolated process or SDK Sandbox process, and false for a confirmed root or shell host.</returns>
+    /// <remarks>Checks are live and independent of DisplayServer initialization.
+    /// Android uses process APIs without an Activity or additional permissions. Application UID detection starts at API 24,
+    /// isolated process detection at API 28, root and shell UID confirmation at API 29, and SDK Sandbox detection at API 33.</remarks>
     /// <exception cref="System.ComponentModel.Win32Exception">Windows could not open or query the current process token.</exception>
-    /// <exception cref="PlatformNotSupportedException">The profile needs its native application-sandbox adapter.</exception>
+    /// <exception cref="PlatformNotSupportedException">The platform has no adapter, or the available Android APIs cannot classify the process.</exception>
     public static bool IsSandboxed()
     {
         if (OperatingSystem.IsWindows())
         {
             return IsWindowsAppContainer();
         }
+
+#if ANDROID
+        if (OperatingSystem.IsAndroid())
+        {
+            return IsAndroidSandboxed();
+        }
+#endif
 
         if (!OperatingSystem.IsLinux() || OperatingSystem.IsAndroid()) throw new PlatformNotSupportedException("Application sandbox detection requires this platform's adapter.");
         if (System.IO.File.Exists("/.flatpak-info") || System.IO.File.Exists("/run/host/container-manager")) return true;

@@ -1,6 +1,6 @@
 # Host identity and runtime features
 
-Last updated: 2026-11-11
+Last updated: 2026-11-30
 
 ## Scope and ownership
 
@@ -91,9 +91,33 @@ Run `HostPlatform.Consumer entropy` or set `ELECTRON2D_TEST_OS_ENTROPY=1` on the
 
 Host metadata and capability preparation are cold. Prepared immutable identity and feature queries reuse data; live environment queries may allocate. Null feature names throw ArgumentNullException; unknown/empty/malformed names return false. Native service shutdown removes its capability snapshot. Environment edits remain process-local and synchronized through OS. No shell subprocess is used to read host identity. Optional file reads have fixed byte budgets; parser results never execute shell syntax.
 
+## Application sandbox
+
+On Android, `OS.IsSandboxed()` reads the [Android Process API](https://developer.android.com/reference/android/os/Process) before or after Activity and DisplayServer startup, without requesting permissions.
+
+| First API level | Process observation | Result |
+| --- | --- | --- |
+| 24 | `Process.isApplicationUid(Process.myUid())` is true | `true` |
+| 28 | `Process.isIsolated()` is true | `true` |
+| 29 | Current UID equals `Process.ROOT_UID` or `Process.SHELL_UID` | `false` |
+| 33 | `Process.isSdkSandbox()` is true | `true` |
+
+On API 23, every call throws `PlatformNotSupportedException`. On API 24–27, an unrecognized UID includes isolated processes. Root and shell identities remain unconfirmed through API 28, and other system or service UIDs remain unconfirmed at all levels. An unconfirmed profile throws `PlatformNotSupportedException`. A false result refers to the application sandbox. Android may still restrict the process through other mechanisms.
+
+Build the Activity-free [Android consumer](../../tests/HostPlatform.Android/HostPlatform.Android.csproj) with .NET 10, the Android workload and JDK 21. The example uses an x86-64 target. Run it on each Android level with a compatible device or emulator.
+
+```sh
+dotnet build tests/HostPlatform.Android/HostPlatform.Android.csproj -c Release -r android-x64 --artifacts-path bin/android-sandbox-qa
+adb -s SERIAL install -r bin/android-sandbox-qa/bin/HostPlatform.Android/release_android-x64/org.electron2d.hostplatform-Signed.apk
+adb -s SERIAL shell am instrument -w org.electron2d.hostplatform/org.electron2d.hostplatform.SandboxProbe
+adb -s SERIAL logcat -d -s Electron2DSandbox:I
+```
+
+Instrumentation expects `sandbox=PASS`. Its two receipts show the package UID, the kernel UID for each process and the API result. The consumer launches no Activity and requests no permissions. On x86-64 emulators, both processes throw on API 23. On API 24, the application returns true and the isolated service throws. Both processes return true on API 28 and 37. The consumer does not start an SDK Sandbox provider or a privileged host process.
+
 ## Verification and limits
 
-`tests/HostPlatform.Consumer` uses only public runtime API. Managed mode checks Linux metadata, host/custom feature selection, persistence boundaries, LANG isolation and Snap combinations. `gpu OUTPUT` and `compatibility OUTPUT` select BC1 or RGBA input, render red pixels and save a native framebuffer. Root `ELECTRON2D_TEST_HOST_PLATFORM=1` links the same checks and adds exact-key/quote/malformed metadata fixtures. JIT, strict NativeAOT, both Linux display protocols and both renderer backends are separate observations. Warm queries measure owner-managed bytes only. The Windows sandbox scenario compares the public result in a normal child and a real AppContainer child with an independent observation of each child token. The root Windows sandbox check exercises native access denial and repeated queries for handle leaks. Remaining version/model host qualification, sandbox adapters beyond Windows and Linux, simulator/browser feature adapters, physical GPU, native allocation, editor and human acceptance remain open.
+`tests/HostPlatform.Consumer` uses only public runtime API. Managed mode checks Linux metadata, host/custom feature selection, persistence boundaries, LANG isolation and Snap combinations. `gpu OUTPUT` and `compatibility OUTPUT` select BC1 or RGBA input, render red pixels and save a native framebuffer. Root `ELECTRON2D_TEST_HOST_PLATFORM=1` links the same checks and adds exact-key/quote/malformed metadata fixtures. JIT, strict NativeAOT, both Linux display protocols and both renderer backends are separate observations. Warm queries measure owner-managed bytes only. The Windows sandbox scenario compares the public result in a normal child and a real AppContainer child with an independent observation of each child token. The root Windows sandbox check exercises native access denial and samples the kernel handle count with `GetProcessHandleCount` before and after 1,024 queries. Sandbox adapters for macOS, iOS, tvOS and Web remain open, along with remaining version/model host qualification, simulator/browser feature adapters, physical GPU, native allocation, editor and human acceptance.
 
 On Windows, run the public sandbox scenario and the native error and handle checks from the repository root with the current Windows native package available:
 

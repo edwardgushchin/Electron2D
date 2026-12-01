@@ -50,7 +50,7 @@ The Android application host supplies [system back navigation](../components/win
 
 [Android app permissions](../components/main-loop.md#native-permission-results) use the active Activity for explicit single requests. Results reach the originating window's loop before its next frame hook. The granted-permission query reads the current application independently of the window.
 
-Last updated: 2026-11-15
+Last updated: 2026-11-30
 
 Project-settings metadata and atomic text saves share the [registry contract](../components/project-settings.md#metadata-and-persistence), verified by the public metadata/persistence fixture. Target-host qualification remains separate.
 
@@ -420,7 +420,7 @@ The [frame-rate settings](../components/engine-runtime.md#frame-rate-settings) c
 
 `OS.DelayMSEC` and `OS.DelayUSEC` block the calling thread against a monotonic clock independently of engine startup and the scene clock. See [blocking thread delays](../components/host-platform.md#blocking-thread-delays).
 
-OS now exposes actual host platform, distribution, [version, release alias and device model](../components/host-platform.md#os-version-and-device-model), native logical CPU count and CPU model, live system locale and Windows/Linux sandbox observations. Shared host features drive typed project overrides; OS also observes current movie/font/rendering capabilities without opening a graphics device. See [host identity and features](../components/host-platform.md). Static `OS.GetMemoryInfo` also queries immutable native physical/free/available/stack budgets without an active lifecycle; platform meanings and independent native verification are in [host memory](../components/host-memory.md).
+OS exposes the host platform, distribution, [version, release alias and device model](../components/host-platform.md#os-version-and-device-model), native logical CPU count and CPU model, live system locale and [Windows, Linux and Android sandbox observations](../components/host-platform.md#application-sandbox). Shared host features drive typed project overrides; OS also observes current movie/font/rendering capabilities without opening a graphics device. See [host identity and features](../components/host-platform.md). Static `OS.GetMemoryInfo` also queries immutable native physical/free/available/stack budgets without an active lifecycle; platform meanings and independent native verification are in [host memory](../components/host-memory.md).
 
 Typed property discovery also carries immutable [advisory hints](../components/editor-properties.md#advisory-hints), consumed by imported numeric shader descriptors without a universal value accessor or runtime clamping.
 

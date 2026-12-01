@@ -147,7 +147,7 @@ AndroidGameActivity/AndroidWindowHost now produce actual framework system back r
 
 CanvasItem TopLevel rebinding now connects to the existing recursive presentation reset, with allocation-free sampling propagation and [physical/pixel verification](components/canvas-rendering.md#toplevel-transition-resets-2026-10-18). This adds no production type or public declaration.
 
-Last updated: 2026-11-15
+Last updated: 2026-11-30
 
 Project-settings metadata and atomic text saves share the [registry contract](components/project-settings.md#metadata-and-persistence), verified by the public metadata/persistence fixture. Target-host qualification remains separate.
 
@@ -2363,7 +2363,7 @@ FontContourPoint, FontGlyphContours, FontSizeCacheInfo and TextServer.ContourPoi
 
 [Installation and profile identity](components/host-platform.md#installation-and-profile-identity) is a cold, read-only Linux and Windows query in the existing OS service in [OS.Host.cs](../src/Core/OS/OS.Host.cs).
 
-[Host identity and runtime features](components/host-platform.md) extend existing OS, ProjectSettingsRegistry, RenderingServer, CanvasBackend/GPUCanvasBackend and NativeSystemFonts implementations. No new production type is introduced; public host queries and session compression observations use their retained owners. [OS.HostIdentity.cs](../src/Core/OS/OS.HostIdentity.cs) adds native model and branded version sources to the same service. [OS.WindowsSandbox.cs](../src/Core/OS/OS.WindowsSandbox.cs) reads the Windows process token for the same sandbox query.
+[Host identity and runtime features](components/host-platform.md) extend existing OS, ProjectSettingsRegistry, RenderingServer, CanvasBackend/GPUCanvasBackend and NativeSystemFonts implementations. No new production type is introduced; public host queries and session compression observations use their retained owners. [OS.HostIdentity.cs](../src/Core/OS/OS.HostIdentity.cs) adds native model and branded version sources to the same service. [OS.WindowsSandbox.cs](../src/Core/OS/OS.WindowsSandbox.cs) reads the Windows process token, and [OS.AndroidSandbox.cs](../src/Core/OS/OS.AndroidSandbox.cs) uses Android process classification for the same sandbox query.
 
 [Retained distance-field mode](components/canvas-rendering.md#retained-distance-field-mode) extends existing RenderingServer, RenderingCanvasItemState, CanvasItem, CanvasMesh, CanvasParticles and GPUCanvasBackend types. No new production type or native dependency is introduced.
 

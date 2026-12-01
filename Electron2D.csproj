@@ -71,6 +71,7 @@
     <AndroidLibrary Remove="**/obj/**/*;**/bin/**/*" />
     <AndroidNativeLibrary Remove="**/obj/**/*.so;**/bin/**/*.so" />
     <AndroidJavaSource Remove="**/obj/**/*.java" />
+    <AndroidJavaSource Remove="tests/HostPlatform.Android/ProbeApplication.java" />
   </ItemGroup>
   <ItemGroup>
     <None Include="tools/package-readme.md" Pack="true" PackagePath="README.md" />
