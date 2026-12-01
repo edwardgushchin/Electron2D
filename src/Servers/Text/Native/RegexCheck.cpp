@@ -6,6 +6,9 @@
 #include <vector>
 #include <cstdlib>
 
+#define PCRE2_CODE_UNIT_WIDTH 32
+#include "pcre2.h"
+
 extern "C" {
 int e2d_text_memory(void *(*)(const void *, size_t), void *(*)(const void *, void *, size_t), void (*)(const void *, void *));
 void *e2d_regex_create(const uint32_t *, size_t, int *, size_t *);
@@ -27,6 +30,15 @@ int main() {
     int error = 0; size_t offset = 0;
     assert(!e2d_regex_create(data(U"("), 1, &error, &offset) && error > 0 && offset <= 1);
     uint32_t message[256]; assert(e2d_regex_error(error, message, 256) > 0);
+
+    auto *unicode17 = compile(U"(*UTF)\\p{Tolong_Siki}");
+    const std::u32string mixedScripts = U"a\U00011DB0b";
+    size_t unicodePositions[2];
+    assert(e2d_regex_match(unicode17, data(mixedScripts), mixedScripts.size(), 0, unicodePositions, 2) == 1);
+    assert(unicodePositions[0] == 1 && unicodePositions[1] == 2);
+    assert(e2d_regex_match(unicode17, data(mixedScripts), mixedScripts.size(), 2, unicodePositions, 2) == PCRE2_ERROR_NOMATCH);
+    e2d_regex_destroy(unicode17);
+
     for (int iteration = 0; iteration < 512; iteration++) {
         auto code = compile(U"(?<item>a)(b)?"); uint32_t groups = 0, names = 0, width = 0; const uint32_t *table = nullptr;
         assert(e2d_regex_info(code, &groups, &names, &width, &table) == 0 && groups == 2 && names == 1 && width > 1 && table[0] == 1);
@@ -44,5 +56,5 @@ int main() {
     auto started = std::chrono::steady_clock::now();
     assert(e2d_regex_substitute(code, data(large), large.size(), 0, data(U"x"), 1, 1, 1, output.data(), &length) == -37);
     assert(std::chrono::steady_clock::now() - started < std::chrono::seconds(2)); e2d_regex_destroy(code);
-    std::puts("PCRE2 bridge: 512 ownership cycles, metadata, bounds, sizing and native deadline passed.");
+    std::puts("PCRE2 bridge: Unicode 17, 512 ownership cycles, metadata, bounds, sizing and native deadline passed.");
 }

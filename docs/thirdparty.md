@@ -1,6 +1,6 @@
 # Third-party software
 
-Last updated: 2026-10-05
+Last updated: 2026-11-22
 
 This page lists Electron2D's direct third-party integrations and backends selected by accepted decisions. **Selected** does not mean **integrated**. The project files, vendor provenance records and shader toolchain lock are the sources for exact versions; native packages may have their own transitive dependencies.
 
@@ -18,6 +18,7 @@ This page lists Electron2D's direct third-party integrations and backends select
 | FAudio and FAudio# | Native SDL3 mix graph and internal managed binding. | [Manifest](../src/Vendor/FAudio/manifest.json): `26.11`; [audio component](components/audio-playback.md) |
 | NLayer / NVorbis / qoa-fu | Internal MP3, Vorbis and QOA codecs. | Manifests: [NLayer `3.0.1`](../src/Vendor/NLayer/manifest.json), [NVorbis `0.10.5`](../src/Vendor/NVorbis/manifest.json), [qoa-fu pinned commit](../src/Vendor/QOA/manifest.json) |
 | Avalonia Unicode / ICU | Managed Unicode 17 algorithms and private Unicode 18 dictionary segmentation, normalization and security. | [Avalonia `12.2.0`](../src/Vendor/UnicodeText/manifest.json), [ICU `79.1`](../src/Vendor/ICU/manifest.json); no Avalonia UI dependency |
+| PCRE2 | Private 32-bit Unicode interpreter for [RegEx](components/text-patterns.md), embedded in the native engine with JIT disabled. | [Vendor manifest](../src/Vendor/PCRE2/manifest.json): [10.49](https://github.com/PCRE2Project/pcre2/releases/tag/pcre2-10.49), commit `6f9d7c1373262c541324a16a358785b33ef116cf`; [license](../licence/PCRE2-LICENSE.md) |
 | msdfgen | Private native core for multichannel font distance generation. | [Manifest](../src/Vendor/MSDFGen/manifest.json): [v1.13.1](https://github.com/Chlumsky/msdfgen/releases/tag/v1.13.1); [MIT license](../licence/MSDFGen-LICENSE.txt); [native delivery](native-packaging.md#msdf-font-generation) |
 | FreeType / HarfBuzzSharp | Private C ABI font loading, rasterization and shaping. | [`Electron2D.csproj`](../Electron2D.csproj): MonoGame.Library.FreeType `2.13.2.5`, HarfBuzzSharp.NativeAssets `14.2.1.301`; private FreeType producer below |
 | libdatachannel, libjuice, plog and usrsctp | Private desktop WebRTC data-channel, ICE, logging and SCTP sources. | [Manifest](../src/Vendor/libdatachannel/manifest.json): libdatachannel `0.25.0`, exact dependency commits and SHA-256 of the four GitHub source archives; [WebRTC component](components/webrtc.md) |
@@ -37,6 +38,8 @@ The editor bundles IBM Plex Sans Regular 3.005 (weight 400) for its startup capt
 The separate Linux x64 `ShaderImport` tool packages **glslang 16.6.0** and its upstream `known_good.json` revisions of **SPIRV-Tools** (`spirv-val`) and **SPIRV-Headers**. Revisions and archive hashes are pinned in [toolchain.lock.json](../tools/shaders/toolchain.lock.json). HLSL import uses DXC from the SDL_shadercross native package. These compilers and validators run during import/build. See the [importer README](../tools/shaders/README.md) and [ADR 0028](decisions/rendering.md#adr-0028).
 
 ## Private native producers and update audit
+
+The PCRE2 importer verifies the SHA-256 of the upstream release tarball and records the archive URL, commit and individual file hashes in the [vendor manifest](../src/Vendor/PCRE2/manifest.json). The producer keeps its [symbol renaming](../src/Servers/Text/Native/RegexSymbols.h) outside the upstream source closure.
 
 The [FreeType producer](../tools/font-native/CMakeLists.txt) pins FreeType `2.15.0`, zlib `1.4`, libpng `1.6.59`, Brotli `1.2.1` and HarfBuzz `15.2.0`. The [ENet producer](../tools/enet-native/CMakeLists.txt) uses the same zlib revision for Windows, Android and Web and pins [Zstandard `1.6.0`](https://github.com/meta/zstd/releases/tag/v1.6.0) for its source builds. See [native delivery](native-packaging.md#zstandard-linkage-by-producer) for the linkage by target.
 

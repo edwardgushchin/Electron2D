@@ -442,3 +442,7 @@ The common C ABI retains `e2d_font_msdf_generate` and `e2d_font_msdf_free`. Rebu
 Release checks on Windows x64 and x86 (MSVC) and Linux x64 (GCC under WSL) exercised the standalone text producer. Fresh and repeated builds retained both MSDF exports. The fault-injection checks matched pristine 1.13.1 pixels, drained temporary allocations and verified retry after each injected failure. The Windows Arm64 cross-build produced a standalone text DLL with both exports. Its runtime checks require an Arm64 host. Qualification of platform packages requires the common native module and a target application.
 
 Local Windows x64 and Linux x64 packages retained both exports in the common module. A fresh NuGet consumer on each host generated a glyph through the public font API from the build output and the self-contained publish. The publish audits verified the native closure, and all six private libraries on each host matched the corresponding package receipt.
+
+## Private regular-expression interpreter
+
+[PCRE2 10.49](thirdparty.md#private-native-producers-and-update-audit) uses the same shared-module and static-archive split as MSDF. The engine payload contains the interpreter and the six `e2d_regex_*` bridge functions. The private PCRE2 symbols are prefixed before linking, including in static builds. The package source fingerprint includes the imported closure and the producer. See the [RegEx component](components/text-patterns.md#verification) for verification.

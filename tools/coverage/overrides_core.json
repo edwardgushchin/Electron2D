@@ -785,22 +785,22 @@
     {
       "electron2d": "method:Electron2D.RegEx.Compile(System.String)",
       "godot": "RegEx::method:compile(String:,bool:)",
-      "reason": "ADR 0112: complete private PCRE2 10.47 interpreter, code-point regions, source-order and duplicate-name captures, native first/global replacement with unset/unknown groups, retained immutable results and deterministic/finalizable native program ownership. Clear retains attempted pattern. Typed exceptions replace numeric/logging errors; native heap/work/deadline and text budgets are explicit. RegExPCRETests, 297 independently generated native oracle vectors, sanitizer ABI checks and a public-only compiled configuration/Label consumer exercise the slice. Matching source-native assets are required; foreign/hardware/native allocation and release acceptance remain separate."
+      "reason": "ADR 0112: complete private PCRE2 10.49 interpreter, code-point regions, source-order and duplicate-name captures, native first/global replacement with unset/unknown groups, retained immutable results and deterministic/finalizable native program ownership. Clear retains attempted pattern. Typed exceptions replace numeric/logging errors; native heap/work/deadline and text budgets are explicit. RegExPCRETests, 297 independently generated native oracle vectors, sanitizer ABI checks and a public-only compiled configuration/Label consumer exercise the slice. Matching source-native assets are required; foreign/hardware/native allocation and release acceptance remain separate."
     },
     {
       "electron2d": "method:Electron2D.RegEx.CreateFromString(System.String)",
       "godot": "RegEx::method:create_from_string(String:,bool:)",
-      "reason": "ADR 0112: complete private PCRE2 10.47 interpreter, code-point regions, source-order and duplicate-name captures, native first/global replacement with unset/unknown groups, retained immutable results and deterministic/finalizable native program ownership. Clear retains attempted pattern. Typed exceptions replace numeric/logging errors; native heap/work/deadline and text budgets are explicit. RegExPCRETests, 297 independently generated native oracle vectors, sanitizer ABI checks and a public-only compiled configuration/Label consumer exercise the slice. Matching source-native assets are required; foreign/hardware/native allocation and release acceptance remain separate."
+      "reason": "ADR 0112: complete private PCRE2 10.49 interpreter, code-point regions, source-order and duplicate-name captures, native first/global replacement with unset/unknown groups, retained immutable results and deterministic/finalizable native program ownership. Clear retains attempted pattern. Typed exceptions replace numeric/logging errors; native heap/work/deadline and text budgets are explicit. RegExPCRETests, 297 independently generated native oracle vectors, sanitizer ABI checks and a public-only compiled configuration/Label consumer exercise the slice. Matching source-native assets are required; foreign/hardware/native allocation and release acceptance remain separate."
     },
     {
       "electron2d": "method:Electron2D.RegEx.GetNames()",
       "godot": "RegEx::method:get_names()",
-      "reason": "ADR 0112: complete private PCRE2 10.47 interpreter, code-point regions, source-order and duplicate-name captures, native first/global replacement with unset/unknown groups, retained immutable results and deterministic/finalizable native program ownership. Clear retains attempted pattern. Typed exceptions replace numeric/logging errors; native heap/work/deadline and text budgets are explicit. RegExPCRETests, 297 independently generated native oracle vectors, sanitizer ABI checks and a public-only compiled configuration/Label consumer exercise the slice. Matching source-native assets are required; foreign/hardware/native allocation and release acceptance remain separate."
+      "reason": "ADR 0112: complete private PCRE2 10.49 interpreter, code-point regions, source-order and duplicate-name captures, native first/global replacement with unset/unknown groups, retained immutable results and deterministic/finalizable native program ownership. Clear retains attempted pattern. Typed exceptions replace numeric/logging errors; native heap/work/deadline and text budgets are explicit. RegExPCRETests, 297 independently generated native oracle vectors, sanitizer ABI checks and a public-only compiled configuration/Label consumer exercise the slice. Matching source-native assets are required; foreign/hardware/native allocation and release acceptance remain separate."
     },
     {
       "electron2d": "property:Electron2D.RegEx.IsValid()",
       "godot": "RegEx::method:is_valid()",
-      "reason": "ADR 0112: complete private PCRE2 10.47 interpreter, code-point regions, source-order and duplicate-name captures, native first/global replacement with unset/unknown groups, retained immutable results and deterministic/finalizable native program ownership. Clear retains attempted pattern. Typed exceptions replace numeric/logging errors; native heap/work/deadline and text budgets are explicit. RegExPCRETests, 297 independently generated native oracle vectors, sanitizer ABI checks and a public-only compiled configuration/Label consumer exercise the slice. Matching source-native assets are required; foreign/hardware/native allocation and release acceptance remain separate."
+      "reason": "ADR 0112: complete private PCRE2 10.49 interpreter, code-point regions, source-order and duplicate-name captures, native first/global replacement with unset/unknown groups, retained immutable results and deterministic/finalizable native program ownership. Clear retains attempted pattern. Typed exceptions replace numeric/logging errors; native heap/work/deadline and text budgets are explicit. RegExPCRETests, 297 independently generated native oracle vectors, sanitizer ABI checks and a public-only compiled configuration/Label consumer exercise the slice. Matching source-native assets are required; foreign/hardware/native allocation and release acceptance remain separate."
     },
     {
       "godot": "Input::enum:CursorShape",
@@ -2941,14 +2941,14 @@
         "RegEx::method:is_valid()"
       ],
       "state": "Implemented",
-      "reason": "ADR 0112: complete private PCRE2 10.47 interpreter, code-point regions, source-order and duplicate-name captures, native first/global replacement with unset/unknown groups, retained immutable results and deterministic/finalizable native program ownership. Clear retains attempted pattern. Typed exceptions replace numeric/logging errors; native heap/work/deadline and text budgets are explicit. RegExPCRETests, 297 independently generated native oracle vectors, sanitizer ABI checks and a public-only compiled configuration/Label consumer exercise the slice. Matching source-native assets are required; foreign/hardware/native allocation and release acceptance remain separate."
+      "reason": "ADR 0112: complete private PCRE2 10.49 interpreter, code-point regions, source-order and duplicate-name captures, native first/global replacement with unset/unknown groups, retained immutable results and deterministic/finalizable native program ownership. Clear retains attempted pattern. Typed exceptions replace numeric/logging errors; native heap/work/deadline and text budgets are explicit. RegExPCRETests, 297 independently generated native oracle vectors, sanitizer ABI checks and a public-only compiled configuration/Label consumer exercise the slice. Matching source-native assets are required; foreign/hardware/native allocation and release acceptance remain separate."
     },
     {
       "godot": [
         "RegExMatch::property:subject"
       ],
       "state": "Implemented",
-      "reason": "ADR 0112: complete private PCRE2 10.47 interpreter, code-point regions, source-order and duplicate-name captures, native first/global replacement with unset/unknown groups, retained immutable results and deterministic/finalizable native program ownership. Clear retains attempted pattern. Typed exceptions replace numeric/logging errors; native heap/work/deadline and text budgets are explicit. RegExPCRETests, 297 independently generated native oracle vectors, sanitizer ABI checks and a public-only compiled configuration/Label consumer exercise the slice. Matching source-native assets are required; foreign/hardware/native allocation and release acceptance remain separate."
+      "reason": "ADR 0112: complete private PCRE2 10.49 interpreter, code-point regions, source-order and duplicate-name captures, native first/global replacement with unset/unknown groups, retained immutable results and deterministic/finalizable native program ownership. Clear retains attempted pattern. Typed exceptions replace numeric/logging errors; native heap/work/deadline and text budgets are explicit. RegExPCRETests, 297 independently generated native oracle vectors, sanitizer ABI checks and a public-only compiled configuration/Label consumer exercise the slice. Matching source-native assets are required; foreign/hardware/native allocation and release acceptance remain separate."
     },
     {
       "godot": [
@@ -2959,7 +2959,7 @@
         "RegEx::method:get_names()"
       ],
       "state": "Implemented",
-      "reason": "ADR 0112: complete private PCRE2 10.47 interpreter, code-point regions, source-order and duplicate-name captures, native first/global replacement with unset/unknown groups, retained immutable results and deterministic/finalizable native program ownership. Clear retains attempted pattern. Typed exceptions replace numeric/logging errors; native heap/work/deadline and text budgets are explicit. RegExPCRETests, 297 independently generated native oracle vectors, sanitizer ABI checks and a public-only compiled configuration/Label consumer exercise the slice. Matching source-native assets are required; foreign/hardware/native allocation and release acceptance remain separate."
+      "reason": "ADR 0112: complete private PCRE2 10.49 interpreter, code-point regions, source-order and duplicate-name captures, native first/global replacement with unset/unknown groups, retained immutable results and deterministic/finalizable native program ownership. Clear retains attempted pattern. Typed exceptions replace numeric/logging errors; native heap/work/deadline and text budgets are explicit. RegExPCRETests, 297 independently generated native oracle vectors, sanitizer ABI checks and a public-only compiled configuration/Label consumer exercise the slice. Matching source-native assets are required; foreign/hardware/native allocation and release acceptance remain separate."
     },
     {
       "godot": [
@@ -2968,7 +2968,7 @@
         "RegEx::method:sub(String:,String:,bool:,int:,int:)"
       ],
       "state": "Implemented",
-      "reason": "ADR 0112: complete private PCRE2 10.47 interpreter, code-point regions, source-order and duplicate-name captures, native first/global replacement with unset/unknown groups, retained immutable results and deterministic/finalizable native program ownership. Clear retains attempted pattern. Typed exceptions replace numeric/logging errors; native heap/work/deadline and text budgets are explicit. RegExPCRETests, 297 independently generated native oracle vectors, sanitizer ABI checks and a public-only compiled configuration/Label consumer exercise the slice. Matching source-native assets are required; foreign/hardware/native allocation and release acceptance remain separate."
+      "reason": "ADR 0112: complete private PCRE2 10.49 interpreter, code-point regions, source-order and duplicate-name captures, native first/global replacement with unset/unknown groups, retained immutable results and deterministic/finalizable native program ownership. Clear retains attempted pattern. Typed exceptions replace numeric/logging errors; native heap/work/deadline and text budgets are explicit. RegExPCRETests, 297 independently generated native oracle vectors, sanitizer ABI checks and a public-only compiled configuration/Label consumer exercise the slice. Matching source-native assets are required; foreign/hardware/native allocation and release acceptance remain separate."
     },
     {
       "godot": [
@@ -2981,7 +2981,7 @@
         "RegExMatch::property:strings"
       ],
       "state": "Implemented",
-      "reason": "ADR 0112: complete private PCRE2 10.47 interpreter, code-point regions, source-order and duplicate-name captures, native first/global replacement with unset/unknown groups, retained immutable results and deterministic/finalizable native program ownership. Clear retains attempted pattern. Typed exceptions replace numeric/logging errors; native heap/work/deadline and text budgets are explicit. RegExPCRETests, 297 independently generated native oracle vectors, sanitizer ABI checks and a public-only compiled configuration/Label consumer exercise the slice. Matching source-native assets are required; foreign/hardware/native allocation and release acceptance remain separate."
+      "reason": "ADR 0112: complete private PCRE2 10.49 interpreter, code-point regions, source-order and duplicate-name captures, native first/global replacement with unset/unknown groups, retained immutable results and deterministic/finalizable native program ownership. Clear retains attempted pattern. Typed exceptions replace numeric/logging errors; native heap/work/deadline and text budgets are explicit. RegExPCRETests, 297 independently generated native oracle vectors, sanitizer ABI checks and a public-only compiled configuration/Label consumer exercise the slice. Matching source-native assets are required; foreign/hardware/native allocation and release acceptance remain separate."
     },
     {
       "godot": [

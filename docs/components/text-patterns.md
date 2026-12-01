@@ -1,8 +1,8 @@
 # Text patterns component
 
-Last updated: 2026-10-29
+Last updated: 2026-11-22
 
-Core owns [RegEx](../classes/RegEx.md), [RegExMatch](../classes/RegExMatch.md) and internal [RegExProgram](../classes/RegExProgram.md). [ADR 0112](../decisions/text-patterns.md#adr-0112) selects the complete PCRE2-32 interpreter profile. The existing private text library statically embeds unmodified PCRE2 10.47, source f454e231fe5006dd7ff8f4693fd2b8eb94333429. Six private C exports expose compilation, metadata, matching, substitution, errors and release. No global PCRE2 installation, video initialization or executable-memory JIT is required. Original source fingerprints, prefixed private symbols, build receipts and BSD notices follow the existing native packaging path.
+Core owns [RegEx](../classes/RegEx.md), [RegExMatch](../classes/RegExMatch.md) and internal [RegExProgram](../classes/RegExProgram.md). [ADR 0112](../decisions/text-patterns.md#adr-0112) selects the complete PCRE2-32 interpreter profile. The existing private text library statically embeds unmodified PCRE2 10.49, source 6f9d7c1373262c541324a16a358785b33ef116cf. Six private C exports expose compilation, metadata, matching, substitution, errors and release. No global PCRE2 installation, video initialization or executable-memory JIT is required. Original source fingerprints, prefixed private symbols, build receipts and BSD notices follow the existing native packaging path.
 
 ## Behavior and ownership
 
@@ -31,6 +31,10 @@ This is blocking/allocating text work outside frame hot paths. Pattern, subject,
 Invalid compile/replacement/explicit UTF data raises ArgumentException. Invalid native regions raise the corresponding typed argument error; exhausted work/depth/heap or output budgets raise InvalidOperationException, allocation failure raises OutOfMemoryException, and deadline expiry raises RegexMatchTimeoutException. Resource failure is never converted into a successful no-match result. Failed searches leave the compiled program reusable. Older native bundles missing this ABI fail explicitly; rebuild target assets rather than falling back to another dialect.
 
 ## Verification
+
+The 10.49 update was checked with the standalone Release text module on Windows x64 and Linux x64 (WSL). The probe exercised compilation, supplementary Unicode, captures, replacement, input errors and the deadline. The Unicode tables move from 16.0.0 to 17.0.0. The probe matches a [Tolong Siki letter](https://www.unicode.org/charts/nameslist/n_11DB0.html) and checks code-point offsets and a no-match result. Export inspection found the six engine bridge functions and no PCRE2 exports. The producer also compiled the interpreter objects for Windows x86 and ARM64.
+
+On Linux x64 the combined native module passed the same probe and the public API matched all 297 oracle vectors. The local native package passed the RID and export audit. A fresh package-only application and a repeated self-contained publish loaded the same native module and parsed the recursive configuration to `total=42`.
 
 `ELECTRON2D_TEST_REGEX=1` exercises public dialect features, Unicode/NUL/malformed text, regions, group numbering/duplicates, replacement, native work/input/output budgets, shared/independent concurrency, retained results and forgotten owner collection. `tools/coverage/regex_oracle.py OUTPUT.json` independently compiles the original interpreter without the engine bridge and emits 297 vectors. Pass that file to the Release test runner with `--regex-oracle` to compare group metadata, all capture values/positions, first/global substitution and invalid inputs.
 
