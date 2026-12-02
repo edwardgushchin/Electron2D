@@ -1,0 +1,46 @@
+name: macOS CoreMIDI
+
+on:
+  push:
+    branches: [main, 'ai-taskboard/**']
+    paths:
+      - .github/workflows/macos-coremidi.yml
+      - src/Core/OS/OS.MIDI*.cs
+      - tests/MIDIInput.Consumer/**
+      - tests/Electron2D.Tests/MIDIInputTests.cs
+      - tests/Electron2D.Tests/Fixtures/MIDI/coremidi*.c
+  pull_request:
+    paths:
+      - .github/workflows/macos-coremidi.yml
+      - src/Core/OS/OS.MIDI*.cs
+      - tests/MIDIInput.Consumer/**
+      - tests/Electron2D.Tests/MIDIInputTests.cs
+      - tests/Electron2D.Tests/Fixtures/MIDI/coremidi*.c
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  coremidi:
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.302
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        id: shader_cache
+        with:
+          path: tools/shaders/obj/toolchain/
+          key: ${{ runner.os }}-${{ runner.arch }}-coremidi-shaders-${{ hashFiles('tools/shaders/toolchain.lock.json', 'tools/shaders/build_toolchain.py') }}
+      - if: steps.shader_cache.outputs.cache-hit != 'true'
+        run: python -m pip install cmake==4.1.3 ninja==1.13.0
+      - name: Verify virtual MIDI sources and startup rollback
+        run: bash tests/MIDIInput.Consumer/check-coremidi.sh

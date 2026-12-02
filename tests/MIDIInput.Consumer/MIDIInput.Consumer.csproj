@@ -3,10 +3,10 @@
   <ItemGroup><ProjectReference Include="../../Electron2D.csproj" /><Compile Include="../Electron2D.Tests/MIDIInputTests.cs" Link="MIDIInputTests.cs" /></ItemGroup>
   <ItemGroup>
     <Compile Include="../Electron2D.Tests/MIDIInputWinMMTests.cs" Link="MIDIInputWinMMTests.cs" />
-    <Compile Remove="WinMMFixtureHost.cs" Condition="'$(PublishAot)' == 'true' Or '$(PublishTrimmed)' == 'true'" />
+    <Compile Remove="MIDIFixtureHost.cs" Condition="'$(PublishAot)' == 'true' Or '$(PublishTrimmed)' == 'true'" />
   </ItemGroup>
   <PropertyGroup Condition="'$(PublishAot)' != 'true' And '$(PublishTrimmed)' != 'true'">
-    <DefineConstants>$(DefineConstants);MIDI_WINMM_FIXTURE_HOST</DefineConstants>
+    <DefineConstants>$(DefineConstants);MIDI_FIXTURE_HOST</DefineConstants>
   </PropertyGroup>
-  <Import Project="../../tools/native-consumer.props" />
+  <Import Project="../../tools/native-consumer.props" Condition="'$(Electron2DMIDIHeadless)' != 'true'" />
 </Project>

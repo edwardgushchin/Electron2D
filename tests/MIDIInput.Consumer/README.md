@@ -29,3 +29,11 @@ dotnet run -c Release -- winmm-fixture obj\winmm-fixture.dll
 ```
 
 The fixture supplies a test ABI in an isolated CLR load context and uses no installed MIDI ports. Use the system profile for strict NativeAOT on a host with no input devices. Windows source-to-scene qualification with a system loopback or controller remains separate.
+
+On macOS 11 or later, run the focused CLR check from a clean checkout with the .NET 10 SDK, Xcode command-line tools and the runtime shader toolchain prerequisites.
+
+```sh
+bash tests/MIDIInput.Consumer/check-coremidi.sh
+```
+
+The system profile creates two native CoreMIDI MIDI 1 virtual sources. A separate process checks startup rollback with a fixture that refuses client, port or source acquisition. The check uses a manually advanced MainLoop without opening a window or an audio device. It prints the tested commit, SDK and host details. Physical input devices are verified separately.
