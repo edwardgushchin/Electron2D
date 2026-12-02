@@ -1,6 +1,7 @@
 using Android.App;
 using Android.Content.PM;
 using Android.Util;
+using Electron2D;
 using Electron2D.Platform.Android;
 using System.Runtime.InteropServices;
 
@@ -10,6 +11,24 @@ namespace Electron2DAndroidTests;
 internal sealed class MainActivity : SDLActivity
 {
     protected override string[] GetLibraries() => ["SDL3"];
+
+    private void CheckScreenDPI()
+    {
+        using var display = DisplayServer.Open("Android screen density", new(64, 64));
+        var expected = (int)(Resources?.Configuration?.DensityDpi ?? 0);
+        var explicitScreen = DisplayServer.ScreenGetDPI(0);
+        var mainWindow = DisplayServer.ScreenGetDPI(DisplayServer.ScreenOfMainWindow);
+        var defaultScreen = DisplayServer.ScreenGetDPI();
+        var invalid = DisplayServer.ScreenGetDPI(int.MaxValue);
+        var result = $"Screen DPI: Android configuration={expected}, index 0={explicitScreen}, " +
+            $"main window={mainWindow}, default={defaultScreen}, invalid={invalid}";
+        Log.Info("Electron2DTests", result);
+        if (expected <= 0 || explicitScreen != expected || mainWindow != expected ||
+            defaultScreen != expected || invalid != 96)
+        {
+            throw new InvalidOperationException(result);
+        }
+    }
 
     protected override void Main()
     {
@@ -34,6 +53,12 @@ internal sealed class MainActivity : SDLActivity
             };
             if (RuntimeInformation.ProcessArchitecture != expected)
                 throw new InvalidOperationException("The app did not execute the requested runtime architecture.");
+            if (Intent?.GetBooleanExtra("screen-dpi-only", false) == true)
+            {
+                CheckScreenDPI();
+                Log.Info("Electron2DTests", $"RESULT {run} PASS");
+                return;
+            }
             var sdk = (int)Android.OS.Build.VERSION.SdkInt;
             var build = Android.OS.Build.VERSION.Incremental;
             var release = OperatingSystem.IsAndroidVersionAtLeast(30)
@@ -56,6 +81,7 @@ internal sealed class MainActivity : SDLActivity
                 Log.Info("Electron2DTests", $"RESULT {run} PASS");
                 return;
             }
+            CheckScreenDPI();
             Log.Info("Electron2DTests", "CHECK managed contracts");
             ContractChecks.Run(message => Log.Info("Electron2DTests", message));
             Log.Info("Electron2DTests", "CHECK native font precision");

@@ -41,6 +41,24 @@ public sealed partial class DisplayServer
                 return dpi;
         }
 
+#if ANDROID
+        else if (_videoDriver == "android" && id == SDL.GetDisplayForWindow(GetWindow(MainWindowId)))
+        {
+            // SDL exposes the Activity's display without a mapping for additional Android displays.
+            var activity = SDL.GetAndroidActivity();
+            if (activity != 0)
+            {
+                var context = Java.Lang.Object.GetObject<Android.App.Activity>(
+                    activity, Android.Runtime.JniHandleOwnership.TransferLocalRef);
+                var dpi = (int)(context?.Resources?.DisplayMetrics?.DensityDpi ?? 0);
+                if (dpi > 0)
+                {
+                    return dpi;
+                }
+            }
+        }
+#endif
+
         return DefaultScreenDPI;
     }
 
