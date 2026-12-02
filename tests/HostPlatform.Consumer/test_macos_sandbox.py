@@ -43,9 +43,17 @@ def main():
         run("dotnet", "publish", project, "-c", "Release",
             "--self-contained", "true", "-p:PublishSingleFile=true", "-o", binaries)
 
-        # Keep managed assemblies in the apphost and sign native code inside out.
-        for library in sorted(binaries.rglob("*.dylib")):
-            run("codesign", "--force", "--sign", "-", library)
+        # codesign treats files in MacOS as nested code. Put publish resources in Resources.
+        resources = contents / "Resources"
+        for published_file in sorted(binaries.rglob("*")):
+            if not published_file.is_file() or published_file == executable:
+                continue
+            if published_file.suffix == ".dylib":
+                run("codesign", "--force", "--sign", "-", published_file)
+            else:
+                destination = resources / published_file.relative_to(binaries)
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                published_file.rename(destination)
 
         run(executable, "sandbox", "plain", env=environment)
         entitlements = temporary / "AppSandbox.plist"
