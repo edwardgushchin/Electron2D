@@ -617,6 +617,8 @@ class Checks(unittest.TestCase):
                 (native / name).write_bytes(b"!<arch>\n")
             (root / "licence").mkdir()
             (root / "licence/fixture.txt").write_text("fixture")
+            (root / "web").mkdir()
+            shutil.copyfile(rids.ROOT / "tools/native/electron2d-userfs.js", root / "web/electron2d-userfs.js")
             project = ET.Element("Project")
             ET.SubElement(project, "Import", Project=str(targets))
             fixture = root / "fixture.proj"
@@ -624,14 +626,20 @@ class Checks(unittest.TestCase):
             for rid in ("browser-wasm", "linux-x64", "ios-arm64"):
                 with self.subTest(rid=rid):
                     result = subprocess.run(["dotnet", "msbuild", str(fixture), "-nologo",
-                                             "-p:RuntimeIdentifier=" + rid, "-getItem:NativeFileReference,Content"],
+                                             "-p:RuntimeIdentifier=" + rid, "-getProperty:EmccExtraLDFlags",
+                                             "-getItem:NativeFileReference,Content,EmccExportedRuntimeMethod"],
                                             check=True, capture_output=True, text=True)
-                    references = json.loads(result.stdout)["Items"]["NativeFileReference"]
+                    output = json.loads(result.stdout)
+                    references = output["Items"]["NativeFileReference"]
                     expected = {native / name for name in check_rid.native_package.LIBRARIES["Web"]} if rid == "browser-wasm" else set()
                     self.assertEqual({Path(item["FullPath"]) for item in references}, expected)
                     self.assertEqual(len(references), len(expected))
-                    content = json.loads(result.stdout)["Items"]["Content"]
-                    self.assertEqual([item["Link"] for item in content], ["wwwroot/licence/fixture.txt"] if rid == "browser-wasm" else [])
+                    content = output["Items"]["Content"]
+                    exports = output["Items"]["EmccExportedRuntimeMethod"]
+                    expected_content = {"wwwroot/electron2d-userfs.js", "wwwroot/licence/fixture.txt"}
+                    self.assertEqual({item["Link"] for item in content}, expected_content if rid == "browser-wasm" else set())
+                    self.assertEqual([item["Identity"] for item in exports], ["IDBFS"] if rid == "browser-wasm" else [])
+                    self.assertEqual(output["Properties"]["EmccExtraLDFlags"].split(), ["-lidbfs.js"] if rid == "browser-wasm" else [])
 
     def test_apple_static_references_select_only_the_requested_rid(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -698,6 +706,7 @@ class Checks(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     check_status.check(invalid, group)
 
+    @unittest.skipIf(os.name == "nt", "POSIX process groups")
     def test_browser_cleanup_stops_only_its_process_group(self):
         for timeout in (False, True):
             process = Mock(pid=12345)
@@ -707,6 +716,17 @@ class Checks(unittest.TestCase):
                 self.assertEqual([call.args for call in kill.call_args_list],
                                  [(12345, run_browser.signal.SIGTERM), (12345, run_browser.signal.SIGKILL)])
                 process.terminate.assert_not_called()
+
+    @unittest.skipUnless(os.name == "nt", "Windows browser process cleanup")
+    def test_browser_cleanup_stops_only_its_process_tree(self):
+        process = Mock(pid=12345)
+        process.poll.side_effect = [None, 0]
+        with patch.object(run_browser.subprocess, "run") as kill:
+            run_browser.stop(process)
+        kill.assert_called_once_with(["taskkill", "/PID", "12345", "/T", "/F"],
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+        process.kill.assert_not_called()
+        process.wait.assert_called_once_with(timeout=10)
 
     def test_android_apk_notice_paths(self):
         notices = Path(__file__).resolve().parents[2] / "licence"

@@ -12,6 +12,14 @@ public sealed partial class OS : ElectronObject
     internal static OS Service { get; } = new();
     private OS() { }
 
+    /// <summary>Returns whether the active <c>user://</c> filesystem persists between application launches.</summary>
+    /// <remarks>Native hosts use the host filesystem. On Web, the active root must be inside the restored IndexedDB mount.
+    /// The browser can deny access or evict site data. A Web write becomes durable when browser synchronization completes.</remarks>
+    public static bool IsUserFSPersistent() => Service.IsUserFSPersistentCore();
+
+    private bool IsUserFSPersistentCore() => !OperatingSystem.IsBrowser() ||
+        BrowserUserFileSystem.IsPersistent(ProjectSettings.Service.UserDataRootCore);
+
     /// <summary>Returns the current combined managed and tracked native CPU allocation size in bytes.</summary>
     /// <returns>A nonnegative 64-bit byte count, or zero in Release.</returns>
     /// <remarks>Debug requires the instrumented Linux x64 managed runtime and matching native bundle. This query needs no window.

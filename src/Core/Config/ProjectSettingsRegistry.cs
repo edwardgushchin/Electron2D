@@ -1246,6 +1246,11 @@ public partial class ProjectSettingsRegistry : ElectronObject
 
     private static string GetLocalDataDirectory()
     {
+        if (OperatingSystem.IsBrowser())
+        {
+            return BrowserUserFileSystem.Root;
+        }
+
         var localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         return localData.Length == 0 ? IOPath.GetTempPath() : localData;
     }

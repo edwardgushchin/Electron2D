@@ -2365,6 +2365,8 @@ FontContourPoint, FontGlyphContours, FontSizeCacheInfo and TextServer.ContourPoi
 
 [Host identity and runtime features](components/host-platform.md) extend existing OS, ProjectSettingsRegistry, RenderingServer, CanvasBackend/GPUCanvasBackend and NativeSystemFonts implementations. No new production type is introduced; public host queries and session compression observations use their retained owners. [OS.HostIdentity.cs](../src/Core/OS/OS.HostIdentity.cs) adds native model and branded version sources to the same service. [OS.WindowsSandbox.cs](../src/Core/OS/OS.WindowsSandbox.cs) reads the Windows process token, and [OS.AndroidSandbox.cs](../src/Core/OS/OS.AndroidSandbox.cs) uses Android process classification for the same sandbox query.
 
+[Web user storage](components/project-settings.md#web-user-storage) uses the existing ProjectSettingsRegistry path resolver. [BrowserUserFileSystem.cs](../src/Core/IO/BrowserUserFileSystem.cs) supplies the internal Web root and availability check for `OS.IsUserFSPersistent()`.
+
 [Retained distance-field mode](components/canvas-rendering.md#retained-distance-field-mode) extends existing RenderingServer, RenderingCanvasItemState, CanvasItem, CanvasMesh, CanvasParticles and GPUCanvasBackend types. No new production type or native dependency is introduced.
 
 ShaderUniform/ShaderProgram and MaterialState carry validated authored numeric defaults and explicit material ownership; existing InstanceUniformState retains prepared set/clear entries. The static RenderingServer default-query family and nullable/empty-RID reset share [the executable default contract](components/shader-materials.md#authored-uniform-defaults). These additions belong to existing inventoried types, with no new runtime type.

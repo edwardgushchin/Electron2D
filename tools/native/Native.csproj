@@ -35,6 +35,7 @@
     <None Include="README.md" Pack="true" PackagePath="/" />
     <None Include="Electron2D.targets" Pack="true" PackagePath="buildTransitive/$(PackageId).targets" />
     <None Include="WindowsNative.targets" Pack="true" PackagePath="buildTransitive/" />
+    <None Include="electron2d-userfs.js" Pack="true" PackagePath="web/" Condition="'$(NativePackagePlatform)' == 'Web'" />
   </ItemGroup>
   <Target Name="CheckNativePackageInputs" BeforeTargets="GenerateNuspec">
     <Exec Command="$(Electron2DNativePython) -B &quot;$(MSBuildThisFileDirectory)package.py&quot; check &quot;$(NativeArtifacts)&quot; --rids $(NativePackageRIDs) --platform $(NativePackagePlatform)" />

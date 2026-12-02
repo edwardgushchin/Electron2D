@@ -4,8 +4,13 @@
     <_Electron2DNativeNoticeRID Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</_Electron2DNativeNoticeRID>
     <_Electron2DNativeNoticeRID Condition="'$(RuntimeIdentifier)' == ''">$(NETCoreSdkRuntimeIdentifier)</_Electron2DNativeNoticeRID>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildThisFileName)' == 'Electron2D.Web' and '$(RuntimeIdentifier)' == 'browser-wasm'">
+    <EmccExtraLDFlags>$(EmccExtraLDFlags) -lidbfs.js</EmccExtraLDFlags>
+  </PropertyGroup>
   <ItemGroup Condition="'$(MSBuildThisFileName)' == 'Electron2D.Web' and '$(RuntimeIdentifier)' == 'browser-wasm'">
+    <EmccExportedRuntimeMethod Include="IDBFS" />
     <NativeFileReference Include="$(MSBuildThisFileDirectory)../runtimes/browser-wasm/native/*.a" />
+    <Content Include="$(MSBuildThisFileDirectory)../web/electron2d-userfs.js" Link="wwwroot/electron2d-userfs.js" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Pack="false" Visible="false" />
     <Content Include="$(MSBuildThisFileDirectory)../licence/*" Link="wwwroot/licence/%(Filename)%(Extension)" CopyToPublishDirectory="Always" Pack="false" Visible="false" />
   </ItemGroup>
   <ItemGroup Condition="('$(MSBuildThisFileName)' == 'Electron2D.MacOS' and $([System.String]::Copy('$(_Electron2DNativeNoticeRID)').StartsWith('osx-'))) or ('$(MSBuildThisFileName)' == 'Electron2D.Linux' and $([System.String]::Copy('$(_Electron2DNativeNoticeRID)').StartsWith('linux-'))) or ('$(MSBuildThisFileName)' == 'Electron2D.Windows' and $([System.String]::Copy('$(_Electron2DNativeNoticeRID)').StartsWith('win-')))">

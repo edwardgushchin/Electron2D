@@ -1081,6 +1081,11 @@
       "reason": "Retained static OS environment/directory slice under ADR 0004/0019/0051/0095: process-local literal/empty values, native child inheritance, global XDG paths, current user:// root and typed native desktop directory roles execute. OSEnvironmentTests checks invalid inputs, fresh child inheritance, all roles, XDG overrides/non-creation and public FileAccess integration. Linux desktop evidence; mobile shared/app/global directory adapters remain unavailable with explicit failures."
     },
     {
+      "godot": "OS::method:is_userfs_persistent()",
+      "electron2d": "method:Electron2D.OS.IsUserFSPersistent()",
+      "reason": "Retained static OS query under ADR 0004/0019/0021/0095. Native profiles use the configured host filesystem. Web reports a successful IndexedDB mount for the active root; the bootstrap restores it before managed startup and preserves temporary filesystem access after storage failure. Browser writes require successful synchronization for persistence."
+    },
+    {
       "godot": "OS::method:has_environment(String:)",
       "electron2d": "method:Electron2D.OS.HasEnvironment(System.String)",
       "reason": "Retained static OS environment/directory slice under ADR 0004/0019/0051/0095: process-local literal/empty values, native child inheritance, global XDG paths, current user:// root and typed native desktop directory roles execute. OSEnvironmentTests checks invalid inputs, fresh child inheritance, all roles, XDG overrides/non-creation and public FileAccess integration. Linux desktop evidence; mobile shared/app/global directory adapters remain unavailable with explicit failures."

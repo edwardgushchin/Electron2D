@@ -1,6 +1,6 @@
 # OS
 
-Last updated: 2026-11-30
+Last updated: 2026-12-01
 
 **Namespace:** `Electron2D`. **Declaration:** `public sealed class Electron2D.OS`. **Inherits:** `ElectronObject`. **Inherited By:** —. **Source:** [source](../../src/Core/OS/OS.cs). **Component:** [File dialogs](../components/file-dialogs.md).
 
@@ -24,6 +24,7 @@ Process argv, Linux MIDI names and GIO paths use [tracked UTF8 input storage](..
 | --- | --- |
 | `public static System.Int64 GetStaticMemoryUsage()` | Reads current combined allocation bytes. Returns zero in Release. |
 | `public static System.Int64 GetStaticMemoryPeakUsage()` | Reads the retained peak of simultaneous combined allocation bytes. Returns zero in Release. |
+| `public static System.Boolean IsUserFSPersistent()` | Reports whether the active `user://` filesystem persists between launches. Web requires a restored, working IndexedDB mount containing the active user root. See [Web user storage](../components/project-settings.md#web-user-storage). |
 | `public static System.Void MoveToTrash(System.String path)` | Moves a file, directory or symbolic link to the desktop trash without permanently deleting it. path: An ordinary, res:// or user:// path identifying the entry itself. System.ArgumentException: The path is empty or contains a null character. System.ArgumentNullException: The path is null. System.NotSupportedException: The platform or system trash service is unavailable. System.IO.IOException: The native service cannot trash the entry. |
 | `public static System.Void ShellOpen(System.String uri)` | Requests the platform's default application for a URI or filesystem resource. uri: A nonempty URI or ordinary filesystem path. System.ArgumentException: The resource identifier is empty or contains a null character. System.InvalidOperationException: The native platform rejects the launch request. |
 | `public static System.Void ShellShowInFileManager(System.String fileOrDirPath, System.Boolean openFolder = true)` | Requests the file manager for an ordinary filesystem path; globalize project paths first. Windows enters a directory when openFolder is true, otherwise selects the file/directory in its parent. Existing directory views retain native selection state. Linux sends `ShowFolders` for directory entry and `ShowItems` for selection. If the service is absent, Linux opens the requested or containing folder. Invalid empty/null/NUL input fails before external work. A missing target or native rejection throws `IOException`. The macOS backend remains unavailable. See [native behavior and verification](../components/file-manager.md). |

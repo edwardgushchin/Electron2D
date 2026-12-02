@@ -1,4 +1,5 @@
 import { dotnet } from "./_framework/dotnet.js";
+import { restoreUserFileSystem } from "./electron2d-userfs.js";
 
 const canvas = document.getElementById("canvas");
 const errorDisplay = document.getElementById("error");
@@ -18,6 +19,7 @@ document.addEventListener("keydown", event => {
 
 try {
   const runtime = await dotnet.withModuleConfig({ canvas }).create();
+  await restoreUserFileSystem(runtime);
   canvas.focus();
   await runtime.runMain(runtime.getConfig().mainAssemblyName, []);
 } catch (error) {
