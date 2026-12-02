@@ -5,8 +5,8 @@ on:
   workflow_dispatch:
     inputs:
       native_run_id:
-        description: Workflow run containing audited macOS native packages
-        required: true
+        description: Audited macOS package run ID. Omit to build the Cocoa probe's arm64 package.
+        required: false
         type: string
       allocation_trace:
         description: Diagnose allocations with a calibrated native profiler; does not replace an untraced gate
@@ -25,7 +25,7 @@ jobs:
   cocoa_keyboard_layouts:
     if: inputs.cocoa_keyboard_layouts
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 90
     env:
       RestoreAdditionalProjectSources: ${{ github.workspace }}/bin/native-feed
     steps:
@@ -51,25 +51,25 @@ jobs:
             echo "Console user: $console_user; runner user: $(id -un)"
             test "$console_user" = "$(id -un)" || { echo "The runner does not own the console session."; exit 1; }
             launchctl print "gui/$(id -u)" >/dev/null || { echo "The runner has no GUI domain."; exit 1; }
-            cat >bin/cocoa-layouts/probe.m <<'EOF'
-          #include <stdio.h>
-          #include <stdlib.h>
-          extern char *CopyInputSources(void);
-          int main(void)
-          {
-              char *sources = CopyInputSources();
-              if (!sources) {
-                  fputs("TIS returned no input-source snapshot.\n", stderr);
-                  return 1;
-              }
-              puts(sources);
-              free(sources);
-              return 0;
-          }
-          EOF
-            oracle=tests/Electron2D.Tests/Fixtures/CocoaKeyboardLayoutOracle.m
-            xcrun clang -fobjc-arc -framework Carbon -framework Foundation "$oracle" bin/cocoa-layouts/probe.m -o bin/cocoa-layouts/probe
-            bin/cocoa-layouts/probe | tee bin/cocoa-layouts/sources.json
+            fixtures=tests/Electron2D.Tests/Fixtures
+            oracle="$fixtures/CocoaKeyboardLayoutOracle.m"
+            xcrun clang -fobjc-arc -framework Carbon -framework Foundation "$oracle" "$fixtures/CocoaKeyboardLayoutSetup.m" -o bin/cocoa-layouts/probe
+            bin/cocoa-layouts/probe inspect | tee bin/cocoa-layouts/before.json
+            python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path("bin/cocoa-layouts")
+          before = json.loads((root / "before.json").read_text())
+          enabled = {source["ID"] for source in before["Sources"]}
+          if before["Active"] not in enabled:
+              raise SystemExit(f"TIS active source is unavailable: {before['Active']!r}")
+          (root / "original-state").write_text(
+              f"{before['Active']}\n{'true' if 'com.apple.keylayout.German' in enabled else 'false'}\n"
+          )
+          PY
+            bin/cocoa-layouts/probe enable-german
+            bin/cocoa-layouts/probe inspect | tee bin/cocoa-layouts/sources.json
             python3 - <<'PY'
           import json
           from pathlib import Path
@@ -86,18 +86,45 @@ jobs:
           ) 2>&1 | tee bin/cocoa-layouts/prerequisites.log
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 10.0.302
       - run: python -m pip install cmake==4.1.3 ninja==1.13.0
       - uses: actions/cache@v4
         with:
           path: tools/shaders/obj/toolchain/
           key: shader-tools-macos-26-${{ runner.arch }}-${{ hashFiles('tools/shaders/toolchain.lock.json', 'tools/shaders/build_toolchain.py') }}
       - uses: actions/download-artifact@v4
+        if: inputs.native_run_id != ''
         with:
           run-id: ${{ inputs.native_run_id }}
           github-token: ${{ github.token }}
           name: private-native-package-macos
           path: bin/native-feed/
+      - id: native_recipe
+        if: inputs.native_run_id == ''
+        run: echo "hash=$(python3 -B tools/native/package.py fingerprint)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: native_cache
+        if: inputs.native_run_id == ''
+        with:
+          path: bin/native-artifacts/
+          key: native-osx-arm64-${{ runner.os }}-${{ runner.arch }}-${{ steps.native_recipe.outputs.hash }}
+      - name: Build a matching arm64 native package
+        if: inputs.native_run_id == ''
+        shell: bash
+        env:
+          NATIVE_CACHE_HIT: ${{ steps.native_cache.outputs.cache-hit }}
+        run: |
+          set -o pipefail
+          (
+            set -e
+            if [[ "$NATIVE_CACHE_HIT" != true ]]; then
+              dotnet restore Electron2D.csproj -r osx-arm64 -p:Electron2DBuildNativeFromSource=true
+              dotnet msbuild Electron2D.csproj -t:BuildElectron2DNativeAssets -p:RuntimeIdentifier=osx-arm64 \
+                -p:Configuration=Release -p:Electron2DBuildNativeFromSource=true -p:Electron2DAudioNativeJobs=2
+            fi
+            dotnet pack tools/native/Native.csproj -c Release -p:NativePackagePlatform=MacOS \
+              -p:NativePackageRIDs=osx-arm64 -o bin/native-feed
+          ) 2>&1 | tee bin/cocoa-layouts/native-package-build.log
       - name: Verify the arm64 native package
         shell: bash
         run: |
@@ -115,6 +142,7 @@ jobs:
           assert receipt["minimumEngineVersion"] == receipt["version"] == package.configuration()["version"], receipt
           print(receipt)
           PY
+          shasum -a 256 bin/native-feed/*.nupkg | tee -a bin/cocoa-layouts/package.log
       - name: Run native keyboard layout profile
         shell: bash
         env:
@@ -126,13 +154,37 @@ jobs:
             --self-contained true -o bin/cocoa-layouts/runner --nologo 2>&1 | tee bin/cocoa-layouts/build.log
           DYLD_LIBRARY_PATH="$PWD/bin/cocoa-layouts" bin/cocoa-layouts/runner/Electron2D.Tests \
             2>&1 | tee bin/cocoa-layouts/native.log
+      - name: Restore the runner's input sources
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          root=bin/cocoa-layouts
+          if [[ ! -f "$root/original-state" ]]; then exit 0; fi
+          (
+            set -e
+            { read -r original; read -r german_enabled; } < "$root/original-state"
+            "$root/probe" restore "$original" "$german_enabled"
+            "$root/probe" inspect | tee "$root/restored.json"
+            python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path("bin/cocoa-layouts")
+          original, german_enabled = (root / "original-state").read_text().splitlines()
+          restored = json.loads((root / "restored.json").read_text())
+          enabled = {source["ID"] for source in restored["Sources"]}
+          assert restored["Active"] == original, restored
+          assert ("com.apple.keylayout.German" in enabled) == (german_enabled == "true"), restored
+          PY
+          ) 2>&1 | tee "$root/restore.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: cocoa-keyboard-layouts-osx-arm64
           path: |
             bin/cocoa-layouts/*.log
-            bin/cocoa-layouts/sources.json
+            bin/cocoa-layouts/*.json
           if-no-files-found: error
 
   full_suite:
@@ -150,6 +202,9 @@ jobs:
       RestoreAdditionalProjectSources: ${{ github.workspace }}/bin/native-feed
       DOTNET_TieredCompilation: '0'
     steps:
+      - name: Require an audited package run
+        if: inputs.native_run_id == ''
+        run: echo "The full runtime suite requires native_run_id." >&2; exit 1
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v6
         with:
