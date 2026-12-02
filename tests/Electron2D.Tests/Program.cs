@@ -112,6 +112,11 @@ if (Environment.GetEnvironmentVariable("ELECTRON2D_TEST_DESKTOP_ACCESSIBILITY") 
 if (Environment.GetEnvironmentVariable("ELECTRON2D_TEST_X11_LAYOUTS") is { } x11LayoutProfile) { X11KeyboardLayoutTests.Run(x11LayoutProfile); return; }
 if (Environment.GetEnvironmentVariable("ELECTRON2D_TEST_WAYLAND_LAYOUTS") == "1") { WaylandKeyboardLayoutTests.Run(); return; }
 if (Environment.GetEnvironmentVariable("ELECTRON2D_TEST_WINDOWS_KEYBOARD_LAYOUTS") is { } windowsLayoutProfile) { WindowsKeyboardLayoutTests.Run(windowsLayoutProfile); return; }
+if (Environment.GetEnvironmentVariable("ELECTRON2D_TEST_COCOA_LAYOUTS") is { } cocoaLayoutProfile)
+{
+    CocoaKeyboardLayoutTests.Run(cocoaLayoutProfile);
+    return;
+}
 if (Environment.GetEnvironmentVariable("ELECTRON2D_TEST_WINDOWS_TEXT_INPUT") is { } windowsInputProfile) { WindowsTextInputChecks.Run(windowsInputProfile, args[0]); return; }
 if (Environment.GetEnvironmentVariable("ELECTRON2D_TEST_NATIVE_TEXT_INPUT") is { } inputProfile) { NativeTextInputTests.Run(inputProfile); return; }
 if (Environment.GetEnvironmentVariable("ELECTRON2D_TEST_CANVAS_SCALE") is { } scaleBackend) { RenderingRuntimeTests.RunCanvasScalePreview(scaleBackend); return; }

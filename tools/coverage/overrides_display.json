@@ -123,27 +123,27 @@
     {
       "godot": "DisplayServer::method:keyboard_get_current_layout()",
       "electron2d": "method:Electron2D.DisplayServer.KeyboardGetCurrentLayout()",
-      "reason": "ADRs 0040/0095: Win32 enumerates live input locales, X11 reads XKB group state and symbol prefixes, and Wayland reads the compositor's XKB groups and names. Native Xvfb/Weston input verifies external group changes on Wayland. macOS needs an input-source provider."
+      "reason": "ADRs 0040/0095: Win32 enumerates live input locales, X11 reads XKB group state and symbol prefixes, and Wayland reads the compositor's XKB groups and names. Native Xvfb/Weston input verifies external group changes on Wayland. Cocoa enumerates enabled selectable TIS layouts and input modes, matches the active ID, and reports localized names and first language tags. Native Cocoa verification is pending."
     },
     {
       "godot": "DisplayServer::method:keyboard_get_layout_count()",
       "electron2d": "method:Electron2D.DisplayServer.KeyboardGetLayoutCount()",
-      "reason": "ADRs 0040/0095: Win32 enumerates live input locales, X11 reads XKB group state and symbol prefixes, and Wayland reads the compositor's XKB groups and names. Native Xvfb/Weston input verifies external group changes on Wayland. macOS needs an input-source provider."
+      "reason": "ADRs 0040/0095: Win32 enumerates live input locales, X11 reads XKB group state and symbol prefixes, and Wayland reads the compositor's XKB groups and names. Native Xvfb/Weston input verifies external group changes on Wayland. Cocoa enumerates enabled selectable TIS layouts and input modes, matches the active ID, and reports localized names and first language tags. Native Cocoa verification is pending."
     },
     {
       "godot": "DisplayServer::method:keyboard_get_layout_language(int:)",
       "electron2d": "method:Electron2D.DisplayServer.KeyboardGetLayoutLanguage(System.Int32)",
-      "reason": "ADRs 0040/0095: Win32 enumerates live input locales, X11 reads XKB group state and symbol prefixes, and Wayland reads the compositor's XKB groups and names. Native Xvfb/Weston input verifies external group changes on Wayland. macOS needs an input-source provider."
+      "reason": "ADRs 0040/0095: Win32 enumerates live input locales, X11 reads XKB group state and symbol prefixes, and Wayland reads the compositor's XKB groups and names. Native Xvfb/Weston input verifies external group changes on Wayland. Cocoa enumerates enabled selectable TIS layouts and input modes, matches the active ID, and reports localized names and first language tags. Native Cocoa verification is pending."
     },
     {
       "godot": "DisplayServer::method:keyboard_get_layout_name(int:)",
       "electron2d": "method:Electron2D.DisplayServer.KeyboardGetLayoutName(System.Int32)",
-      "reason": "ADRs 0040/0095: Win32 enumerates live input locales, X11 reads XKB group state and symbol prefixes, and Wayland reads the compositor's XKB groups and names. Native Xvfb/Weston input verifies external group changes on Wayland. macOS needs an input-source provider."
+      "reason": "ADRs 0040/0095: Win32 enumerates live input locales, X11 reads XKB group state and symbol prefixes, and Wayland reads the compositor's XKB groups and names. Native Xvfb/Weston input verifies external group changes on Wayland. Cocoa enumerates enabled selectable TIS layouts and input modes, matches the active ID, and reports localized names and first language tags. Native Cocoa verification is pending."
     },
     {
       "godot": "DisplayServer::method:keyboard_set_current_layout(int:)",
       "electron2d": "method:Electron2D.DisplayServer.KeyboardSetCurrentLayout(System.Int32)",
-      "reason": "ADRs 0040/0095: Windows activates a loaded Win32 input locale and X11 locks the current XKB group. Both synchronize SDL before returning. Wayland receives group changes from the compositor and needs a compositor selection protocol for this operation. macOS needs an input-source provider."
+      "reason": "ADRs 0040/0095: Windows activates a loaded Win32 input locale and X11 locks the current XKB group. Both synchronize SDL before returning. Cocoa selects a TIS input source, pumps SDL and reads the current Unicode map for physical character queries. Native Cocoa verification is pending. Wayland selection requires a compositor protocol."
     },
     {
       "godot": "DisplayServer::method:clipboard_get_image()",
@@ -1349,7 +1349,7 @@
     },
     {
       "state": "Partial",
-      "reason": "ADRs 0040/0095: Win32 enumerates live input locales, X11 reads XKB group state and symbol prefixes, and Wayland reads the compositor's XKB groups and names. Native Xvfb/Weston input verifies external group changes on Wayland. macOS needs an input-source provider.",
+      "reason": "ADRs 0040/0095: Win32 enumerates live input locales, X11 reads XKB group state and symbol prefixes, and Wayland reads the compositor's XKB groups and names. Native Xvfb/Weston input verifies external group changes on Wayland. Cocoa enumerates enabled selectable TIS layouts and input modes, matches the active ID, and reports localized names and first language tags. Native Cocoa verification is pending.",
       "godot": [
         "DisplayServer::method:keyboard_get_current_layout()",
         "DisplayServer::method:keyboard_get_layout_count()",
@@ -1359,21 +1359,21 @@
     },
     {
       "state": "Partial",
-      "reason": "ADRs 0040/0095: Windows activates a loaded Win32 input locale and X11 locks the current XKB group. Both synchronize SDL before returning. Wayland receives group changes from the compositor and needs a compositor selection protocol for this operation. macOS needs an input-source provider.",
+      "reason": "ADRs 0040/0095: Windows activates a loaded Win32 input locale and X11 locks the current XKB group. Both synchronize SDL before returning. Cocoa selects a TIS input source, pumps SDL and reads the current Unicode map for physical character queries. Native Cocoa verification is pending. Wayland selection requires a compositor protocol.",
       "godot": [
         "DisplayServer::method:keyboard_set_current_layout(int:)"
       ]
     },
     {
       "state": "Partial",
-      "reason": "Win32 and X11 use the live native layout through SDL. Wayland uses the compositor's XKB keymap and modifiers for current labels and keypad symbols. Private Weston tests verify Latin/Cyrillic switching, held-key retirement, keypad state and F25–F35 delivery through the SDL raw keycode. Remaining native target keyboard providers and broader acceptance follow ADRs 0040/0021.",
+      "reason": "Win32 and X11 use the live native layout through SDL. Wayland uses the compositor's XKB keymap and modifiers for current labels and keypad symbols. Private Weston tests verify Latin/Cyrillic switching, held-key retirement, keypad state and F25–F35 delivery through the SDL raw keycode. Cocoa reads printable positions from the current TIS Unicode map before the next key down. Native Cocoa verification and broader target acceptance follow ADRs 0040/0021.",
       "godot": [
         "DisplayServer::method:keyboard_get_keycode_from_physical(int:Key)"
       ]
     },
     {
       "state": "Partial",
-      "reason": "Win32 and X11 use the live native layout through SDL. Wayland uses the compositor's XKB keymap and modifiers for current labels and keypad symbols. Private Weston tests verify Latin/Cyrillic switching, held-key retirement, keypad state and F25–F35 delivery through the SDL raw keycode. Remaining native target keyboard providers and broader acceptance follow ADRs 0040/0021.",
+      "reason": "Win32 and X11 use the live native layout through SDL. Wayland uses the compositor's XKB keymap and modifiers for current labels and keypad symbols. Private Weston tests verify Latin/Cyrillic switching, held-key retirement, keypad state and F25–F35 delivery through the SDL raw keycode. Cocoa reads printable positions from the current TIS Unicode map before the next key down. Native Cocoa verification and broader target acceptance follow ADRs 0040/0021.",
       "godot": [
         "DisplayServer::method:keyboard_get_label_from_physical(int:Key)"
       ]

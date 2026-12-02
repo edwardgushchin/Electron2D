@@ -279,3 +279,23 @@ Wayland reads the XKB keymap, active group and modifier masks delivered to the k
 Physical conversions use the current XKB symbol, including keypad navigation or digits under Num Lock. Native keyboard events pair SDL delivery with the XKB symbol observed at the original event. Repeats and releases retain the pressed logical identity and label across group changes. Raw Wayland keycodes preserve F25–F35 with a matching keymap. SDL still owns focus delivery, text and IME.
 
 Run `ELECTRON2D_TEST_WAYLAND_LAYOUTS=1` on nested Weston in private Xvfb with `SDL_VIDEODRIVER=wayland` and both private display markers. Configure Xvfb with `setxkbmap -layout us,ru` before starting Weston. The [extended keymap fixture](../../tests/Electron2D.Tests/Fixtures/WaylandKeyboard/with-keymap.sh) wraps the Weston launch to map F25–F35 in a temporary XKB directory. The independent X11 client exercises group changes, a held Cyrillic action, native keypad events and the extended function keys. Physical hardware, additional compositors, macOS and package/AOT qualification remain separate.
+
+## Cocoa keyboard layouts
+
+The five layout operations require the Cocoa display owner. Each call reads the current enabled, selectable keyboard layouts and input modes from macOS Text Input Source Services (TIS). Names are localized by macOS. The language is the first tag supplied by the source, or an empty string. The active index is matched by input-source ID and is `-1` if the active source is absent. Requery indices after a system change.
+
+Selection reports a failed TIS request as `InvalidOperationException` with the native status. After successful selection, Cocoa pumps SDL events and physical character queries use the current TIS Unicode keyboard layout immediately, including before the next key down refreshes SDL's keymap. Ordinary input delivery remains on the display pump. A held key retains its captured keycode and label for repeat and release.
+
+Use a logged-in macOS desktop with the U.S. and German sources enabled. The opt-in fixture opens a Cocoa window and compares all five public operations with an independent Objective-C query. It switches U.S. → German → U.S., verifies the physical Y position immediately after each selection and restores the source that was active at entry. It also checks invalid indices, owner-thread rejection and the status reported for a disabled source. Run it from the repository root with the matching macOS native runtime:
+
+```bash
+oracle_dir=$(mktemp -d)
+trap 'rm -rf -- "$oracle_dir"' EXIT
+xcrun clang -fobjc-arc -dynamiclib -framework Carbon -framework Foundation \
+  tests/Electron2D.Tests/Fixtures/CocoaKeyboardLayoutOracle.m \
+  -o "$oracle_dir/libCocoaKeyboardLayoutOracle.dylib"
+DYLD_LIBRARY_PATH="$oracle_dir" SDL_VIDEODRIVER=cocoa ELECTRON2D_TEST_COCOA_LAYOUTS=native \
+  dotnet run --project tests/Electron2D.Tests/Electron2D.Tests.csproj -c Release
+```
+
+The Cocoa profile still needs native execution. The T-0184 executor runs Windows and has no macOS WindowServer session or Carbon frameworks. The portable `ELECTRON2D_TEST_COCOA_LAYOUTS=refusal` profile verifies conversion of a nonzero OSStatus to the managed exception.
