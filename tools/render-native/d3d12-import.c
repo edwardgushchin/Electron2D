@@ -75,6 +75,10 @@ int e2d_d3d12_depth_download(SDL_GPUDevice *device, SDL_GPUCommandBuffer *comman
         copy_format = DXGI_FORMAT_R32_FLOAT;
         texel_bytes = 4;
         break;
+    case SDL_GPU_TEXTUREFORMAT_D24_UNORM:
+        copy_format = DXGI_FORMAT_UNKNOWN;
+        texel_bytes = 4;
+        break;
     default:
         return -1;
     }
@@ -89,12 +93,11 @@ int e2d_d3d12_depth_download(SDL_GPUDevice *device, SDL_GPUCommandBuffer *comman
     uint32_t slot = region->layer * info->num_levels + region->mip_level;
     if (slot >= texture->subresourceCount) return -1;
     uint32_t index = texture->subresources[slot].index;
-    const uint32_t alignment = D3D12_TEXTURE_DATA_PITCH_ALIGNMENT;
+    const uint32_t alignment = info->format == SDL_GPU_TEXTUREFORMAT_D24_UNORM
+        ? D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT : D3D12_TEXTURE_DATA_PITCH_ALIGNMENT;
     uint32_t pitch = (region->w * texel_bytes + alignment - 1) & ~(alignment - 1);
     if (offset + (uint64_t)pitch * region->h > download->size) return -1;
 
-    RETAIN_D3D12(D3D12Texture, texture, command->usedTextures, command->usedTextureCount, command->usedTextureCapacity);
-    RETAIN_D3D12(D3D12Buffer, buffer, command->usedBuffers, command->usedBufferCount, command->usedBufferCapacity);
     D3D12_TEXTURE_COPY_LOCATION source = { 0 };
     D3D12_TEXTURE_COPY_LOCATION destination = { 0 };
     source.pResource = texture->resource;
@@ -106,6 +109,28 @@ int e2d_d3d12_depth_download(SDL_GPUDevice *device, SDL_GPUCommandBuffer *comman
     destination.PlacedFootprint.Footprint = (D3D12_SUBRESOURCE_FOOTPRINT){
         copy_format, region->w, region->h, 1, pitch
     };
+    if (info->format == SDL_GPU_TEXTUREFORMAT_D24_UNORM) {
+        D3D12_RESOURCE_DESC desc;
+        ID3D12Resource_GetDesc(texture->resource, &desc);
+        if (desc.Format != DXGI_FORMAT_R24G8_TYPELESS && desc.Format != DXGI_FORMAT_D24_UNORM_S8_UINT) {
+            SDL_SetError("Direct3D 12 depth readback requires an exact 24-bit depth resource");
+            return -1;
+        }
+
+        // The default SDL subresource slots address plane zero (depth).
+        UINT rows;
+        UINT64 row_bytes, total_bytes;
+        ID3D12Device_GetCopyableFootprints(command->renderer->device, &desc, index, 1, offset,
+            &destination.PlacedFootprint, &rows, &row_bytes, &total_bytes);
+        if (total_bytes == UINT64_MAX || rows != region->h || row_bytes != (uint64_t)region->w * texel_bytes ||
+            destination.PlacedFootprint.Offset != offset || destination.PlacedFootprint.Footprint.RowPitch != pitch) {
+            SDL_SetError("Unexpected Direct3D 12 depth readback footprint");
+            return -1;
+        }
+    }
+
+    RETAIN_D3D12(D3D12Texture, texture, command->usedTextures, command->usedTextureCount, command->usedTextureCapacity);
+    RETAIN_D3D12(D3D12Buffer, buffer, command->usedBuffers, command->usedBufferCount, command->usedBufferCapacity);
 
     // Match the pinned SDL default state for sampled and attachment-only depth textures.
     D3D12_RESOURCE_STATES idle = info->usage & SDL_GPU_TEXTUREUSAGE_SAMPLER

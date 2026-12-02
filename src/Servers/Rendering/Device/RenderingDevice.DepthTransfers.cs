@@ -33,6 +33,7 @@ public sealed unsafe partial class RenderingDevice
         {
             DataFormat.D32SFLOAT => 1u << 12,
             DataFormat.D16UNORM => 1u << 13,
+            DataFormat.X8D24UNORMPACK32 => 1u << 14,
             _ => 0
         };
         if (readback == 0)
@@ -102,10 +103,19 @@ public sealed unsafe partial class RenderingDevice
             {
                 var width = Math.Max(1, info.Width >> mip);
                 var rowBytes = (int)DownloadRowBytes(info.Format, width);
-                var pitch = (int)DownloadPitch((uint)rowBytes);
+                var pitch = (int)DownloadPitch(info.Format, (uint)rowBytes);
                 var start = pointer + (nint)downloads[mip];
                 for (var row = 0; row < target.Length / rowBytes; row++)
+                {
                     new ReadOnlySpan<byte>((void*)(start + row * pitch), rowBytes).CopyTo(target.Slice(row * rowBytes, rowBytes));
+                }
+                if (info.Format == DataFormat.X8D24UNORMPACK32)
+                {
+                    for (var offset = 3; offset < target.Length; offset += 4)
+                    {
+                        target[offset] = 0;
+                    }
+                }
                 continue;
             }
             if (!DepthFormat(info.Format)) { new ReadOnlySpan<byte>((void*)(pointer + (nint)info.Offsets[mip]), target.Length).CopyTo(target); continue; }
@@ -125,7 +135,12 @@ public sealed unsafe partial class RenderingDevice
     private static uint BC3Blocks(uint texels) => (texels + 3) / 4;
     private static uint DownloadRowBytes(DataFormat format, uint width) =>
         DepthFormat(format) ? width * DepthBytes(format) : BC3Blocks(width) * 16;
-    private static uint DownloadPitch(uint rowBytes) => (rowBytes + 255) & ~255u;
+    private static uint DownloadPitch(DataFormat format, uint rowBytes)
+    {
+        // Direct3D 12 uses the placement alignment for the row pitch of planar formats.
+        var alignment = format == DataFormat.X8D24UNORMPACK32 ? 512u : 256u;
+        return (rowBytes + alignment - 1) & ~(alignment - 1);
+    }
 
     private void TransferTextureMip(Entry entry, uint layer, int mip, nint transfer, bool upload, nint pass)
     {
@@ -137,7 +152,7 @@ public sealed unsafe partial class RenderingDevice
             {
                 // SDL's D3D12 download realignment copies texel rows. Supply a native footprint directly.
                 buffer.Offset = downloads[mip];
-                buffer.PixelsPerRow = DownloadPitch(DownloadRowBytes(info.Format, region.W)) / 16 * 4;
+                buffer.PixelsPerRow = DownloadPitch(info.Format, DownloadRowBytes(info.Format, region.W)) / 16 * 4;
                 region.W = BC3Blocks(region.W) * 4;
                 region.H = BC3Blocks(region.H) * 4;
             }

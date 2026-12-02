@@ -27,9 +27,13 @@ internal static class DepthReadbackChecks
                 VerifyArray(device, view, DataFormat.D16UNORM, 131, TextureUsageBits.CPURead);
                 VerifyArray(device, view, DataFormat.D16UNORM, 128, TextureUsageBits.CanCopyFrom | TextureUsageBits.Sampling);
                 VerifyMipsAndGuards(device, view, DataFormat.D16UNORM, true);
+                VerifyArray(device, view, DataFormat.X8D24UNORMPACK32, 129, TextureUsageBits.CPURead);
+                VerifyArray(device, view, DataFormat.X8D24UNORMPACK32, 128, TextureUsageBits.CanCopyFrom | TextureUsageBits.Sampling);
+                VerifyMipsAndGuards(device, view, DataFormat.X8D24UNORMPACK32, true);
                 VerifyBC3(device, view, DataFormat.BC3UNORMBLOCK);
                 VerifyBC3(device, view, DataFormat.BC3SRGBBLOCK);
                 Console.WriteLine("direct3d12: D16UNORM exact 131/128-wide rows, array layers, three mips, readback overloads, usage and refusal guards, and BC3 UNORM/sRGB regression passed.");
+                Console.WriteLine("direct3d12: X8D24UNORMPACK32 exact words and zero high bytes, 129/128-wide rows, array layers, three mips, all readback overloads and refusal guards passed.");
             }
 
             using var cancelled = renderer.CreateLocalDevice();
@@ -125,6 +129,9 @@ internal static class DepthReadbackChecks
         format.Format = DataFormat.D32SFLOATS8UINT;
         Check(!device.TextureIsFormatSupportedForUsage(format.Format, format.UsageBits), "Depth/stencil readback remains unsupported.");
         Reject<NotSupportedException>(() => device.TextureCreate(format, view));
+        format.Format = DataFormat.D24UNORMS8UINT;
+        Check(!device.TextureIsFormatSupportedForUsage(format.Format, format.UsageBits), "The packed depth/stencil format does not expose depth-only readback.");
+        Reject<NotSupportedException>(() => device.TextureCreate(format, view));
         format.Format = depthFormat;
         format.MIPMaps = 1;
         Reject<NotSupportedException>(() => device.TextureCreate(format, view, [Encoded(depthFormat, 7 * 5, 0.5f, 0x8000)]));
@@ -182,6 +189,23 @@ internal static class DepthReadbackChecks
         }
 
         var bytes = new byte[pixels * sizeof(float)];
+        if (format == DataFormat.X8D24UNORMPACK32)
+        {
+            var depthWord = value switch
+            {
+                0f => 0u,
+                0.3125f => 0x00500000u,
+                0.6875f => 0x00afffffu,
+                0.5f => 0x00800000u,
+                _ => throw new ArgumentOutOfRangeException(nameof(value))
+            };
+            for (var offset = 0; offset < bytes.Length; offset += sizeof(uint))
+            {
+                BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(offset), depthWord);
+            }
+            return bytes;
+        }
+
         for (var offset = 0; offset < bytes.Length; offset += sizeof(float))
         {
             BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(offset), value);
