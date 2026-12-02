@@ -579,7 +579,8 @@ public sealed partial class DisplayServer
                 identity = (logical, label == Key.None ? logical : label);
             }
         }
-        if (nativeWaylandKey || (UsesWindowsInput || UsesX11KeyboardLayouts) && source.Scancode != SDL.Scancode.Unknown)
+        if (nativeWaylandKey || (UsesWindowsInput || UsesX11KeyboardLayouts || UsesCocoaKeyboardLayouts) &&
+            source.Scancode != SDL.Scancode.Unknown)
         {
             // A layout change can reinterpret a held key before the release arrives.
             var held = root._layoutHeldKeys ??= new();
@@ -896,7 +897,10 @@ public sealed partial class DisplayServer
             if (key != baseKey)
                 continue;
 
-            var nativeKey = SDL.GetKeyFromScancode(scancode, SDL.GetModState(), false);
+            var state = SDL.GetModState();
+            var nativeKey = UsesCocoaKeyboardLayouts && CocoaKeyboardLayouts.Translate(scancode, state) is { } cocoaKey
+                ? cocoaKey
+                : SDL.GetKeyFromScancode(scancode, state, false);
             var nativeValue = (uint)nativeKey;
             var mapped = logicalKeycode && nativeValue is >= 0x80 and <= 0x10ffff and not 0xa5 and not 0xa7
                 ? Key.None : MapKeycode(nativeKey);
