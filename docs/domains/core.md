@@ -436,7 +436,7 @@ Specified desktop application launch now uses [OS.OpenWithProgram](../components
 
 Owned movie runs now preserve the last successful simulation pose and PCM on process/physics quit before writer finalization; [animation completion](../components/movie-writing.md#animation-completion) owns the precise before-step/failure boundary.
 
-[Windows recoverable trash](../components/windows-trash.md) adds native Shell recovery, apartment/lifetime ownership and safe refusal through the existing OS service.
+[Windows recoverable trash](../components/windows-trash.md) adds native Shell recovery, apartment/lifetime ownership and safe refusal through the existing OS service. [macOS recoverable trash](../components/file-dialogs.md#macos-trash) uses Foundation through the same service.
 
 [File-manager navigation](../components/file-manager.md) opens directories and requests exact item selection without starting the engine display. Windows uses Shell identities on a private STA. Linux sends a GIO file URI to the desktop FileManager1 service.
 
