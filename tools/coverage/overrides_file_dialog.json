@@ -820,7 +820,7 @@
         "class:OS"
       ],
       "state": "Partial",
-      "reason": "Retained permanent static service implements recoverable desktop Linux GIO and Windows Shell trash plus URI/file-manager launch. Windows native source/package/NativeAOT recovery and failure evidence is in docs/components/windows-trash.md. Other operating-system API remains in its owner-specific rows."
+      "reason": "Retained permanent static service implements recoverable desktop Linux GIO, Windows Shell and macOS Foundation trash plus URI/file-manager launch. Windows native source/package/NativeAOT recovery and failure evidence is in docs/components/windows-trash.md. Other operating-system API remains in its owner-specific rows."
     },
     {
       "godot": [
@@ -834,7 +834,7 @@
         "OS::method:move_to_trash(String:)"
       ],
       "state": "Partial",
-      "reason": "Desktop Linux GIO and Windows Shell recycle operations preserve native recovery metadata and link targets. Windows uses a private STA/generated COM sink, refuses permanent-delete steps and verifies operation/item/abort/recycle identity; controlled native undelete, source/package/NativeAOT, concurrency, sharing/long-path refusal and browser evidence is in docs/components/windows-trash.md. macOS/mobile/browser recoverable-trash backends, foreign Windows architecture/volume qualification, native heaps and full ADR 0021 delivery remain separate gates."
+      "reason": "Desktop Linux GIO and Windows Shell recycle operations preserve native recovery metadata and link targets. Windows uses a private STA/generated COM sink, refuses permanent-delete steps and verifies operation/item/abort/recycle identity; controlled native undelete, source/package/NativeAOT, concurrency, sharing/long-path refusal and browser evidence is in docs/components/windows-trash.md. macOS uses Foundation trash for files, directories and links. See docs/components/file-dialogs.md for the hosted consumer profile. Mobile/browser backends, foreign Windows architecture/volume qualification, native heaps and full ADR 0021 delivery remain separate gates."
     },
     {
       "godot": [
