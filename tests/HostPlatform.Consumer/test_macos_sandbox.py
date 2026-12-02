@@ -41,7 +41,11 @@ def main():
             "LSBackgroundOnly": True,
         }))
         run("dotnet", "publish", project, "-c", "Release",
-            "--self-contained", "true", "-o", binaries)
+            "--self-contained", "true", "-p:PublishSingleFile=true", "-o", binaries)
+
+        # Keep managed assemblies in the apphost and sign native code inside out.
+        for library in sorted(binaries.rglob("*.dylib")):
+            run("codesign", "--force", "--sign", "-", library)
 
         run(executable, "sandbox", "plain", env=environment)
         entitlements = temporary / "AppSandbox.plist"
