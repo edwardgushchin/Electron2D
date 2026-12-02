@@ -39,6 +39,8 @@ UseNativeDialog intercepts inherited Show/Visible/Popup/centered variants and Po
 
 The [macOS trash workflow](../../.github/workflows/macos-trash.yml) defines the public Release consumer checks on hosted macOS arm64 and x64. The consumer checks the system Trash, restores the file, populated directory and symlinks, and compares their contents or link target. It also checks absence, permission refusal and invalid arguments. Use the run's checked-out SHA and job results as evidence for each architecture. This profile covers the managed source build and the runner's home volume. Finder restoration UI, app sandbox entitlements and release packages have separate verification gates.
 
+The [first hosted run](https://github.com/edwardgushchin/Electron2D/actions/runs/46890655975) verified native recovery on arm64. Its x64 job reached the 20-minute limit during the cold build. The [workflow history](https://github.com/edwardgushchin/Electron2D/actions/workflows/macos-trash.yml) shows both architecture results by commit.
+
 ## Verification
 
 The [Android drive-menu profile](../../tests/Electron2D.AndroidTests/DriveMenuChecks.cs) opens the same embedded FileDialog before mounting, after mounting and after unmounting a virtual disk on API 35. It checks the displayed rows, navigation to the mounted root and the path-specific error when a row outlives its mount.
