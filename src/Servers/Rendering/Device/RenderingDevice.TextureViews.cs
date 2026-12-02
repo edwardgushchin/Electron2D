@@ -166,7 +166,8 @@ public sealed unsafe partial class RenderingDevice
     }
     private TextureInfo CaptureTextureInfo(DataFormat format, TextureType type, uint width, uint height, uint layers, uint mips, TextureUsageBits usage, DataFormat[] shareable, TextureSamples samples, bool resolve, uint swizzle, DataFormat stored)
     {
-        if (samples == TextureSamples.Samples1 && DepthFormat(format)) return CaptureDepthInfo(format, type, width, height, layers, mips, usage, shareable, swizzle, stored) with { Resolve = resolve };
+        if (samples == TextureSamples.Samples1 && DepthFormat(format))
+            return WithDownloadLayout(CaptureDepthInfo(format, type, width, height, layers, mips, usage, shareable, swizzle, stored) with { Resolve = resolve });
         if (samples != TextureSamples.Samples1) return new(format, type, width, height, layers, mips, usage, [], [], [], 0, 0, shareable, samples, resolve, swizzle, stored);
         var native = NativeFormat(format); var offsets = new uint[mips]; var packed = new uint[mips]; var sizes = new uint[mips]; uint total = 0, transferSize = 0;
         var alignment = Math.Max(4u, SDL.GPUTextureFormatTexelBlockSize(native));
@@ -177,18 +178,25 @@ public sealed unsafe partial class RenderingDevice
             total += sizes[mip]; transferSize = offsets[mip] + sizes[mip];
         }
         if (total == 0 || total > int.MaxValue || transferSize > int.MaxValue) throw new ArgumentOutOfRangeException(nameof(format));
-        var info = new TextureInfo(format, type, width, height, layers, mips, usage, offsets, packed, sizes, total, transferSize, shareable, samples, resolve, swizzle, stored);
-        if (format is not (DataFormat.BC3UNORMBLOCK or DataFormat.BC3SRGBBLOCK) ||
-            (usage & (TextureUsageBits.CPURead | TextureUsageBits.CanCopyFrom)) == 0 || TextureDriver != "direct3d12") return info;
+        return WithDownloadLayout(new(format, type, width, height, layers, mips, usage, offsets, packed, sizes, total, transferSize, shareable, samples, resolve, swizzle, stored));
+    }
+    private TextureInfo WithDownloadLayout(TextureInfo info)
+    {
+        if (info.Format is not (DataFormat.BC3UNORMBLOCK or DataFormat.BC3SRGBBLOCK or DataFormat.D32SFLOAT or DataFormat.D16UNORM) ||
+            (info.Usage & (TextureUsageBits.CPURead | TextureUsageBits.CanCopyFrom)) == 0 || TextureDriver != "direct3d12")
+            return info;
 
-        var downloads = new uint[mips];
+        var downloads = new uint[info.Mips];
         ulong downloadSize = 0;
-        for (var mip = 0; mip < mips; mip++)
+        for (var mip = 0; mip < info.Mips; mip++)
         {
             downloads[mip] = (uint)((downloadSize + 511) & ~511ul);
-            var rows = BC3Blocks(Math.Max(1, height >> mip));
-            downloadSize = downloads[mip] + (ulong)BC3DownloadPitch(Math.Max(1, width >> mip)) * rows;
-            if (downloadSize > int.MaxValue) throw new ArgumentOutOfRangeException(nameof(format), "The aligned BC3 readback exceeds managed transfer capacity.");
+            var height = Math.Max(1, info.Height >> mip);
+            var rows = DepthFormat(info.Format) ? height : BC3Blocks(height);
+            var pitch = DownloadPitch(DownloadRowBytes(info.Format, Math.Max(1, info.Width >> mip)));
+            downloadSize = downloads[mip] + (ulong)pitch * rows;
+            if (downloadSize > int.MaxValue)
+                throw new ArgumentOutOfRangeException(nameof(info), "The aligned texture readback exceeds managed transfer capacity.");
         }
         return info with { DownloadOffsets = downloads, DownloadSize = (uint)downloadSize };
     }

@@ -14,6 +14,8 @@
 #define E2D_VIEW_CACHE "Electron2D.render.texture_views"
 
 bool e2d_d3d12_device(SDL_GPUDevice *device);
+int e2d_d3d12_depth_download(SDL_GPUDevice *device, SDL_GPUCommandBuffer *commands,
+    const SDL_GPUTextureRegion *region, SDL_GPUTransferBuffer *transfer, uint32_t offset);
 int e2d_d3d12_view_format(SDL_GPUDevice *device, uint32_t abi,
     const SDL_GPUTextureCreateInfo *info, SDL_GPUTextureFormat format);
 SDL_GPUTexture *e2d_d3d12_texture_create(SDL_GPUDevice *device, uint32_t abi,

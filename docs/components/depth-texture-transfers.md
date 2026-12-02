@@ -4,6 +4,8 @@ Last updated: 2026-11-06
 
 The existing RenderingDevice texture family executes copied single-sample depth/stencil data on the pinned Vulkan backend: TextureCreate, TextureUpdate, TextureCopy, TextureGetData and both TextureGetDataAsync forms. No public type, native handle or configuration switch is added. [ADR 0028](../decisions/rendering.md#adr-0028) owns the rendering boundary.
 
+On Windows Direct3D 12, single-sample D16UNORM and D32SFLOAT depth attachments and arrays created without initial data support synchronous and queued readback with CPURead or CanCopyFrom. Depth upload, depth-to-depth texture copy, shared depth slices, other depth/stencil readback formats and raw multisample readback retain their separate backend prerequisites.
+
 ## Byte layout and validation
 
 One input/output buffer contains one layer's tightly packed mip chain, largest mip first. Width/height halve down to one. There is no public row or mip padding. Every multi-layer input supplies exactly one chain per layer. Source bytes are copied before return.
@@ -24,9 +26,11 @@ TextureCopy requires matching depth/stencil formats and preserves both aspects. 
 
 ## Native commands and ownership
 
-The private aspects.c bridge uses the checked SDL 3.4.20 Vulkan ABI. Depth and stencil use separate aligned native buffer planes, matching the [Vulkan aspect-copy formats](https://docs.vulkan.org/spec/latest/chapters/copies.html#copies-buffers-images-depth-stencil). Public packing is independent of device memory layout. Both aspects transition together from the ordinary sampled/depth-target layout to transfer usage and back; each copied mip/layer has its own range. No separate-depth-layout feature or alternate graphics backend is introduced.
+The private aspects.c bridge uses the checked SDL 3.4.20 Vulkan ABI. Depth and stencil use separate aligned native buffer planes, matching the [Vulkan aspect-copy formats](https://docs.vulkan.org/spec/latest/chapters/copies.html#copies-buffers-images-depth-stencil). Public packing is independent of device memory layout. Both aspects transition together from the ordinary sampled/depth-target layout to transfer usage and back; each copied mip/layer has its own range.
 
-Commands retain original SDL texture and transfer-buffer references. SDL allocator regions participating in texture transfers receive the same pending-transfer pins as ordinary native copies; the checked command prefix includes that list. The bridge holds SDL's allocator mutex while resolving or retaining Vulkan resources that defragmentation can replace. Recording changes no global Vulkan procedure pointers. Failure to retain resources rejects before transfer commands. Existing SDL submission, fence completion, command-cache reuse and deferred destruction retire all pins. Per-mip CPU packing uses spans and existing retained transfer buffers; no per-frame byte mirror or GPU readback is inserted for copies.
+The checked Direct3D 12 adapter transitions the selected depth subresource to copy-source state and restores its attachment or sampled state after the copy. Each mip uses a complete subresource copy with a null source box, a 256-byte row-pitch alignment and a 512-byte placement alignment. CPU readback strips the padding and returns two little-endian bytes per D16UNORM texel or four little-endian IEEE bytes per D32SFLOAT texel. [Direct3D 12 copy requirements](https://learn.microsoft.com/en-us/windows/win32/api/d3d12/nf-d3d12-id3d12graphicscommandlist-copytextureregion)
+
+Commands retain original SDL texture and transfer-buffer references. Vulkan allocator regions participating in texture transfers receive the same pending-transfer pins as ordinary native copies; the checked command prefix includes that list. The bridge holds SDL's allocator mutex while resolving or retaining Vulkan resources that defragmentation can replace. Recording changes no global Vulkan procedure pointers. Failure to retain resources rejects before transfer commands. Existing SDL submission, fence completion, command-cache reuse and deferred destruction retire all pins. Per-mip CPU packing uses spans and existing retained transfer buffers; no per-frame byte mirror or GPU readback is inserted for copies.
 
 Synchronous reads preserve the device's ordinary completion/callback delivery. Queued reads capture request-time contents in independent reusable transfer storage, retain FIFO, deliver later callbacks after an earlier callback fails, and support caller-owned Memory. Pending reads finish before explicit RID/view retirement; device disposal cancels callbacks. The existing owner-thread, list, reentrancy and callback rules apply.
 
@@ -38,7 +42,7 @@ A missing adapter or unsupported format returns false for transfer queries and r
 
 After sixteen warmups, each format runs thirty-two upload/copy/span-read/Memory-read/submit/completion cycles with zero owner-thread managed bytes. The native C check covers format capability and ABI guards. Source authoring and compiler-free binary replay are separate profiles; package and strict NativeAOT receipts retain their actual code/native identities under ignored bin/depth-aspect-transfers/2026-10-29.
 
-The exercised host is Linux/Wayland, Vulkan, NVIDIA RTX 3090 Ti. Native heap traffic, validation layers, foreign backend/platform behavior and physical/owner acceptance are unverified. Existing color transfers, shared views, MSAA sampling/storage, depth graphics, source authoring and ordinary readback regressions remain relevant checks.
+The full Vulkan transfer fixture was exercised on Linux/Wayland with an NVIDIA RTX 3090 Ti. The shader-free `--readback` consumer profile covers D32SFLOAT on Windows Direct3D 12 and Vulkan. On Direct3D 12 it also checks D16UNORM with 128- and 131-texel rows, distinct array layers, a three-mip chain, refusal cases and regression readback for BC3 UNORM and sRGB. Native heap traffic, validation layers and full platform acceptance remain separate.
 
 [Depth/stencil resolve](depth-resolve.md) adds matching single-sample destinations, including the DepthResolveAttachment role. This role retains a private native depth/stencil target and uses the same portable aspect readback; raw CPU multisample transfers remain separate.
 

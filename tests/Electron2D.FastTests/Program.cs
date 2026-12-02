@@ -1,3 +1,9 @@
+if (args.Contains("--macos-trash"))
+{
+    MacTrashTests.Run();
+    return;
+}
+
 if (args is ["--processor-name"])
 {
     ProcessorNameChecks.PrintPublicName();
