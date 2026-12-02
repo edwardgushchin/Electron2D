@@ -182,7 +182,7 @@ public sealed unsafe partial class RenderingDevice
     }
     private TextureInfo WithDownloadLayout(TextureInfo info)
     {
-        if (info.Format is not (DataFormat.BC3UNORMBLOCK or DataFormat.BC3SRGBBLOCK or DataFormat.D32SFLOAT) ||
+        if (info.Format is not (DataFormat.BC3UNORMBLOCK or DataFormat.BC3SRGBBLOCK or DataFormat.D32SFLOAT or DataFormat.D16UNORM) ||
             (info.Usage & (TextureUsageBits.CPURead | TextureUsageBits.CanCopyFrom)) == 0 || TextureDriver != "direct3d12")
             return info;
 
@@ -192,7 +192,7 @@ public sealed unsafe partial class RenderingDevice
         {
             downloads[mip] = (uint)((downloadSize + 511) & ~511ul);
             var height = Math.Max(1, info.Height >> mip);
-            var rows = info.Format == DataFormat.D32SFLOAT ? height : BC3Blocks(height);
+            var rows = DepthFormat(info.Format) ? height : BC3Blocks(height);
             var pitch = DownloadPitch(DownloadRowBytes(info.Format, Math.Max(1, info.Width >> mip)));
             downloadSize = downloads[mip] + (ulong)pitch * rows;
             if (downloadSize > int.MaxValue)

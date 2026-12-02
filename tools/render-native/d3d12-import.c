@@ -64,8 +64,22 @@ int e2d_d3d12_depth_download(SDL_GPUDevice *device, SDL_GPUCommandBuffer *comman
     D3D12Texture *texture = container->activeTexture;
     D3D12BufferContainer *download = (D3D12BufferContainer *)transfer;
     D3D12Buffer *buffer = download->activeBuffer;
+    DXGI_FORMAT copy_format;
+    uint32_t texel_bytes;
+    switch (info->format) {
+    case SDL_GPU_TEXTUREFORMAT_D16_UNORM:
+        copy_format = DXGI_FORMAT_R16_UNORM;
+        texel_bytes = 2;
+        break;
+    case SDL_GPU_TEXTUREFORMAT_D32_FLOAT:
+        copy_format = DXGI_FORMAT_R32_FLOAT;
+        texel_bytes = 4;
+        break;
+    default:
+        return -1;
+    }
     if (!texture || !buffer || download->type != D3D12_BUFFER_TYPE_DOWNLOAD ||
-        info->format != SDL_GPU_TEXTUREFORMAT_D32_FLOAT || info->sample_count != SDL_GPU_SAMPLECOUNT_1 ||
+        info->sample_count != SDL_GPU_SAMPLECOUNT_1 ||
         !(info->usage & SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET) ||
         (info->type != SDL_GPU_TEXTURETYPE_2D && info->type != SDL_GPU_TEXTURETYPE_2D_ARRAY) ||
         region->layer >= info->layer_count_or_depth || region->mip_level >= info->num_levels ||
@@ -76,7 +90,7 @@ int e2d_d3d12_depth_download(SDL_GPUDevice *device, SDL_GPUCommandBuffer *comman
     if (slot >= texture->subresourceCount) return -1;
     uint32_t index = texture->subresources[slot].index;
     const uint32_t alignment = D3D12_TEXTURE_DATA_PITCH_ALIGNMENT;
-    uint32_t pitch = (region->w * 4 + alignment - 1) & ~(alignment - 1);
+    uint32_t pitch = (region->w * texel_bytes + alignment - 1) & ~(alignment - 1);
     if (offset + (uint64_t)pitch * region->h > download->size) return -1;
 
     RETAIN_D3D12(D3D12Texture, texture, command->usedTextures, command->usedTextureCount, command->usedTextureCapacity);
@@ -90,7 +104,7 @@ int e2d_d3d12_depth_download(SDL_GPUDevice *device, SDL_GPUCommandBuffer *comman
     destination.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
     destination.PlacedFootprint.Offset = offset;
     destination.PlacedFootprint.Footprint = (D3D12_SUBRESOURCE_FOOTPRINT){
-        DXGI_FORMAT_R32_FLOAT, region->w, region->h, 1, pitch
+        copy_format, region->w, region->h, 1, pitch
     };
 
     // Match the pinned SDL default state for sampled and attachment-only depth textures.

@@ -296,7 +296,8 @@ public sealed unsafe partial class RenderingDevice
     /// <param name="texture">Live texture owned by this device.</param>
     /// <param name="layer">Zero-based layer.</param>
     /// <returns>A copied layer mip chain with original compressed blocks and no native row padding. Depth/stencil uses the portable packed encoding with zero unused bits.</returns>
-    /// <remarks>Direct3D 12 supports single-sample D32SFLOAT depth readback through its native adapter. Each texel is a little-endian IEEE single.</remarks>
+    /// <remarks>Direct3D 12 supports single-sample D16UNORM and D32SFLOAT depth attachments with CPURead or CanCopyFrom.
+    /// Each texel is a little-endian 16-bit normalized word or an IEEE single, respectively.</remarks>
     public byte[] TextureGetData(RID texture, uint layer) { var entry = Get(texture, Kind.Texture); var bytes = new byte[entry.Size]; TextureGetData(texture, layer, bytes.AsSpan()); return bytes; }
     /// <summary>Synchronizes and reads one tightly packed layer mip chain, including original compressed blocks, into caller-owned storage.</summary>
     /// <param name="texture">Live texture owned by this device.</param>

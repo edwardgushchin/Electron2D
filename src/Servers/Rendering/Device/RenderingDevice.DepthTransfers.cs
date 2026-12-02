@@ -29,10 +29,15 @@ public sealed unsafe partial class RenderingDevice
             return true;
         if (TextureDriver != "direct3d12")
             return DepthTransfersSupported(format);
-        if (format != DataFormat.D32SFLOAT)
+        uint readback = format switch
+        {
+            DataFormat.D32SFLOAT => 1u << 12,
+            DataFormat.D16UNORM => 1u << 13,
+            _ => 0
+        };
+        if (readback == 0)
             return false;
 
-        const uint readback = 1u << 12;
         if ((_depthTransferChecked & readback) == 0)
         {
             try
@@ -118,7 +123,8 @@ public sealed unsafe partial class RenderingDevice
         }
     }
     private static uint BC3Blocks(uint texels) => (texels + 3) / 4;
-    private static uint DownloadRowBytes(DataFormat format, uint width) => format == DataFormat.D32SFLOAT ? width * 4 : BC3Blocks(width) * 16;
+    private static uint DownloadRowBytes(DataFormat format, uint width) =>
+        DepthFormat(format) ? width * DepthBytes(format) : BC3Blocks(width) * 16;
     private static uint DownloadPitch(uint rowBytes) => (rowBytes + 255) & ~255u;
 
     private void TransferTextureMip(Entry entry, uint layer, int mip, nint transfer, bool upload, nint pass)

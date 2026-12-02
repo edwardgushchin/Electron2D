@@ -24,7 +24,10 @@ static VkFormat depth_format(SDL_GPUTextureFormat format)
 E2D_EXPORT int e2d_render_aspect_support(SDL_GPUDevice *device, uint32_t abi, SDL_GPUTextureFormat format)
 {
     if (!device || (abi < 1 || abi > 5)) return -1;
-    if (abi == 5) return format == SDL_GPU_TEXTUREFORMAT_D32_FLOAT && e2d_d3d12_device(device);
+    if (abi == 5) {
+        return (format == SDL_GPU_TEXTUREFORMAT_D32_FLOAT || format == SDL_GPU_TEXTUREFORMAT_D16_UNORM) &&
+            e2d_d3d12_device(device);
+    }
     if (!e2d_render_pinned_core() || SDL_strcmp(SDL_GetGPUDeviceDriver(device), "vulkan") != 0) return 0;
     if (abi >= 3) return format == SDL_GPU_TEXTUREFORMAT_R8_UINT ? e2d_render_stencil_support(device, 1, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | (abi == 4 ? SDL_GPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ : 0), 0) : 0;
     VulkanRenderer *r = (VulkanRenderer *)device->driverData; VkFormat native = depth_format(format);
