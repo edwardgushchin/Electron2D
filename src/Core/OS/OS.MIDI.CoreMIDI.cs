@@ -223,7 +223,7 @@ public sealed partial class OS
                 private const string SystemLibrary = "/usr/lib/libSystem.B.dylib";
                 private const int BlockIsGlobal = 1 << 28;
 
-                private static readonly Lazy<nint> Framework = new(() => NativeLibrary.Load(CoreMIDI));
+                private static readonly Lazy<nint> Framework = new(() => NativeLibrary.Load(CoreMIDI, typeof(OS).Assembly, null));
                 private static readonly Lazy<nint> DisplayName = new(() => ReadProperty("kMIDIPropertyDisplayName"));
                 private static readonly Lazy<nint> Name = new(() => ReadProperty("kMIDIPropertyName"));
                 private static readonly Lazy<nint> Offline = new(() => ReadProperty("kMIDIPropertyOffline"));

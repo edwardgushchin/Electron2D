@@ -4,10 +4,21 @@ static int refusal;
 static MIDIClientRef live_client;
 static MIDIPortRef live_port;
 static int connections;
+static unsigned int connection_attempts;
+
+const CFStringRef kMIDIPropertyDisplayName = CFSTR("displayName");
+const CFStringRef kMIDIPropertyName = CFSTR("name");
+const CFStringRef kMIDIPropertyOffline = CFSTR("offline");
 
 void e2d_midi_refuse(int step)
 {
     refusal = step;
+    connection_attempts = 0;
+}
+
+unsigned int e2d_midi_connection_attempts(void)
+{
+    return connection_attempts;
 }
 
 unsigned int e2d_midi_ownership(void)
@@ -61,6 +72,7 @@ OSStatus MIDIPortDispose(MIDIPortRef port)
 
 OSStatus MIDIPortConnectSource(MIDIPortRef port, MIDIEndpointRef source, void *context)
 {
+    ++connection_attempts;
     if (!live_port || port != live_port || !context || source != (MIDIEndpointRef)(1 + connections)) {
         return kMIDIUnknownError;
     }
@@ -83,8 +95,11 @@ MIDIEndpointRef MIDIGetSource(ItemCount index)
 
 OSStatus MIDIObjectGetIntegerProperty(MIDIObjectRef endpoint, CFStringRef property, SInt32 *value)
 {
-    if (endpoint < 1 || endpoint > 2 || !property) {
+    if (endpoint < 1 || endpoint > 2) {
         return kMIDIObjectNotFound;
+    }
+    if (property != kMIDIPropertyOffline) {
+        return kMIDIWrongPropertyType;
     }
     *value = 0;
     return noErr;
@@ -92,8 +107,11 @@ OSStatus MIDIObjectGetIntegerProperty(MIDIObjectRef endpoint, CFStringRef proper
 
 OSStatus MIDIObjectGetStringProperty(MIDIObjectRef endpoint, CFStringRef property, CFStringRef *value)
 {
-    if (endpoint < 1 || endpoint > 2 || !property) {
+    if (endpoint < 1 || endpoint > 2) {
         return kMIDIObjectNotFound;
+    }
+    if (property != kMIDIPropertyDisplayName) {
+        return kMIDIWrongPropertyType;
     }
     *value = CFRetain(endpoint == 1 ? CFSTR("Fixture A") : CFSTR("Fixture B"));
     return noErr;

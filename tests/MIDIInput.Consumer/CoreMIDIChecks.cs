@@ -16,6 +16,7 @@ internal static partial class MIDIInputTests
         {
             var refuse = Marshal.GetDelegateForFunctionPointer<SetRefusal>(NativeLibrary.GetExport(library, "e2d_midi_refuse"));
             var ownership = Marshal.GetDelegateForFunctionPointer<GetOwnership>(NativeLibrary.GetExport(library, "e2d_midi_ownership"));
+            var connectionAttempts = Marshal.GetDelegateForFunctionPointer<GetOwnership>(NativeLibrary.GetExport(library, "e2d_midi_connection_attempts"));
 
             refuse(1);
             Reject<UnauthorizedAccessException>(OS.OpenMIDIInputs);
@@ -24,8 +25,9 @@ internal static partial class MIDIInputTests
             Reject<IOException>(OS.OpenMIDIInputs);
             Check(ownership() == 0, "Port creation refusal releases the acquired client.");
             refuse(3);
-            Reject<IOException>(OS.OpenMIDIInputs);
-            Check(ownership() == 0 && OS.GetConnectedMIDIInputs().Length == 0, "Second connection refusal releases the acquired port and client.");
+            ExpectSecondConnectionRefusal(connectionAttempts);
+            Check(connectionAttempts() == 2 && ownership() == 0 && OS.GetConnectedMIDIInputs().Length == 0,
+                "Second connection refusal releases the acquired port, client and first connection.");
 
             refuse(0);
             OS.OpenMIDIInputs();
@@ -42,6 +44,19 @@ internal static partial class MIDIInputTests
             NativeLibrary.Free(library);
         }
         Console.WriteLine($"MIDI CoreMIDI refusal PASS {_checks}");
+    }
+
+    private static void ExpectSecondConnectionRefusal(GetOwnership connectionAttempts)
+    {
+        try
+        {
+            OS.OpenMIDIInputs();
+        }
+        catch (IOException error) when (error.Message.Contains("OSStatus -10834", StringComparison.Ordinal))
+        {
+            return;
+        }
+        throw new InvalidOperationException($"Expected second CoreMIDI connection to fail. Fixture connection attempts: {connectionAttempts()}.");
     }
 
     internal static void CoreMIDIVirtual(string fixturePath)
