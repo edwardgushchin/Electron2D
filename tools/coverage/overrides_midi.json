@@ -143,17 +143,17 @@
     {
       "godot": "OS::method:close_midi_inputs()",
       "electron2d": "method:Electron2D.OS.CloseMIDIInputs()",
-      "reason": "ADRs 0038 and 0021: ALSA and WinMM own explicit repeat-safe sessions, stable source indices, bounded owner-thread delivery, rollback, disconnect, overflow and cleanup after callback failures. Windows x64 system WinMM empty input and a Windows SDK native ABI fixture are exercised by MIDIInput.Consumer. Windows device/loopback and package qualification, CoreMIDI/Android/Web producers and tvOS acquisition remain open. See docs/components/midi-input.md."
+      "reason": "ADRs 0038 and 0021: ALSA, WinMM and macOS CoreMIDI use repeat-safe sessions, stable source indices, bounded owner-thread delivery and rollback. MIDIInput.Consumer contains the macOS MIDI 1 virtual-source and startup-refusal profiles. Platform verification, physical devices, package qualification and remaining adapters are tracked in docs/components/midi-input.md."
     },
     {
       "godot": "OS::method:get_connected_midi_inputs()",
       "electron2d": "method:Electron2D.OS.GetConnectedMIDIInputs()",
-      "reason": "ADRs 0038 and 0021: ALSA and WinMM own explicit repeat-safe sessions, stable source indices, bounded owner-thread delivery, rollback, disconnect, overflow and cleanup after callback failures. Windows x64 system WinMM empty input and a Windows SDK native ABI fixture are exercised by MIDIInput.Consumer. Windows device/loopback and package qualification, CoreMIDI/Android/Web producers and tvOS acquisition remain open. See docs/components/midi-input.md."
+      "reason": "ADRs 0038 and 0021: ALSA, WinMM and macOS CoreMIDI use repeat-safe sessions, stable source indices, bounded owner-thread delivery and rollback. MIDIInput.Consumer contains the macOS MIDI 1 virtual-source and startup-refusal profiles. Platform verification, physical devices, package qualification and remaining adapters are tracked in docs/components/midi-input.md."
     },
     {
       "godot": "OS::method:open_midi_inputs()",
       "electron2d": "method:Electron2D.OS.OpenMIDIInputs()",
-      "reason": "ADRs 0038 and 0021: ALSA and WinMM own explicit repeat-safe sessions, stable source indices, bounded owner-thread delivery, rollback, disconnect, overflow and cleanup after callback failures. Windows x64 system WinMM empty input and a Windows SDK native ABI fixture are exercised by MIDIInput.Consumer. Windows device/loopback and package qualification, CoreMIDI/Android/Web producers and tvOS acquisition remain open. See docs/components/midi-input.md."
+      "reason": "ADRs 0038 and 0021: ALSA, WinMM and macOS CoreMIDI use repeat-safe sessions, stable source indices, bounded owner-thread delivery and rollback. MIDIInput.Consumer contains the macOS MIDI 1 virtual-source and startup-refusal profiles. Platform verification, physical devices, package qualification and remaining adapters are tracked in docs/components/midi-input.md."
     }
   ],
   "extras": [
@@ -216,7 +216,7 @@
     },
     {
       "state": "Partial",
-      "reason": "ADRs 0038 and 0021: ALSA and WinMM own explicit repeat-safe sessions, stable source indices, bounded owner-thread delivery, rollback, disconnect, overflow and cleanup after callback failures. Windows x64 system WinMM empty input and a Windows SDK native ABI fixture are exercised by MIDIInput.Consumer. Windows device/loopback and package qualification, CoreMIDI/Android/Web producers and tvOS acquisition remain open. See docs/components/midi-input.md.",
+      "reason": "ADRs 0038 and 0021: ALSA, WinMM and macOS CoreMIDI use repeat-safe sessions, stable source indices, bounded owner-thread delivery and rollback. MIDIInput.Consumer contains the macOS MIDI 1 virtual-source and startup-refusal profiles. Platform verification, physical devices, package qualification and remaining adapters are tracked in docs/components/midi-input.md.",
       "godot": [
         "OS::method:close_midi_inputs()",
         "OS::method:get_connected_midi_inputs()",

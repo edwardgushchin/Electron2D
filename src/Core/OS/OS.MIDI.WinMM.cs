@@ -8,9 +8,8 @@ public sealed partial class OS
 {
     private sealed partial class MIDIInputOwner
     {
-        private sealed partial class WinMMInputSession : Session
+        private sealed partial class WinMMInputSession : CallbackInputSession
         {
-            private const int QueueCapacity = 4096;
             private const uint InvalidHandle = 5;
             private const uint InputClose = 0x3C2;
             private const uint InputData = 0x3C3;
@@ -22,11 +21,8 @@ public sealed partial class OS
             private static readonly ConcurrentDictionary<nuint, (WinMMInputSession Session, int Device)> Callbacks = new();
             private static long _lastToken;
 
-            private readonly object _queueGate = new();
-            private readonly Queue<(int Device, uint Packed)> _queue = new();
             private readonly List<Port> _ports = [];
             private uint _failure;
-            private bool _closed;
 
             internal static unsafe WinMMInputSession Open()
             {
@@ -34,7 +30,7 @@ public sealed partial class OS
                 try
                 {
                     var count = Native.GetCount();
-                    if (count != 0) session._queue.EnsureCapacity(QueueCapacity);
+                    if (count != 0) session.Messages.EnsureCapacity(QueueCapacity);
                     session._ports.EnsureCapacity(checked((int)count));
                     for (uint device = 0; device < count; device++)
                     {
@@ -80,7 +76,7 @@ public sealed partial class OS
             internal override InputEventMIDI? Read(out bool available)
             {
                 (int Device, uint Packed) entry;
-                lock (_queueGate)
+                lock (QueueGate)
                 {
                     if (_failure != 0)
                     {
@@ -93,19 +89,15 @@ public sealed partial class OS
                         throw new IOException($"WinMM MIDI input failed because {reason}; reset note state and reopen inputs.");
                     }
 
-                    available = _queue.TryDequeue(out entry);
+                    available = Messages.TryDequeue(out entry);
                 }
 
-                return available ? Decode(entry.Device, entry.Packed) : null;
+                return available ? Decode(entry.Device, entry.Packed, "WinMM") : null;
             }
 
             internal override void Close()
             {
-                lock (_queueGate)
-                {
-                    _closed = true;
-                    _queue.Clear();
-                }
+                RetireQueue();
 
                 List<IOException>? failures = null;
                 foreach (var port in _ports)
@@ -134,50 +126,17 @@ public sealed partial class OS
                     !Callbacks.TryGetValue(token, out var target)) return;
 
                 var session = target.Session;
-                lock (session._queueGate)
+                lock (session.QueueGate)
                 {
-                    if (session._closed || session._failure != 0) return;
+                    if (session.Closed || session._failure != 0) return;
                     if (message is InputError or InputClose)
                         session._failure = message;
-                    else if (session._queue.Count == QueueCapacity)
+                    else if (session.Messages.Count == QueueCapacity)
                         session._failure = InputMoreData;
                     else
                         // MIM_MOREDATA carries a valid message. WinMM signals backlog, not loss, with it.
-                        session._queue.Enqueue((target.Device, (uint)data));
+                        session.Messages.Enqueue((target.Device, (uint)data));
                 }
-            }
-
-            private static InputEventMIDI? Decode(int device, uint packed)
-            {
-                var status = (byte)packed;
-                var first = (byte)(packed >> 8);
-                var second = (byte)(packed >> 16);
-                var message = (MIDIMessage)(status < 0xF0 ? status >> 4 : status);
-                var length = message switch
-                {
-                    MIDIMessage.NoteOff or MIDIMessage.NoteOn or MIDIMessage.Aftertouch or MIDIMessage.ControlChange or
-                        MIDIMessage.PitchBend or MIDIMessage.SongPositionPointer => 2,
-                    MIDIMessage.ProgramChange or MIDIMessage.ChannelPressure or MIDIMessage.QuarterFrame or MIDIMessage.SongSelect => 1,
-                    MIDIMessage.TuneRequest or MIDIMessage.TimingClock or MIDIMessage.Start or MIDIMessage.Continue or
-                        MIDIMessage.Stop or MIDIMessage.ActiveSensing or MIDIMessage.SystemReset => 0,
-                    _ => -1,
-                };
-                if (length < 0) return null;
-                if ((length > 0 && first > 127) || (length == 2 && second > 127))
-                    throw new IOException("A WinMM MIDI source supplied an invalid message; reset note state and reopen inputs.");
-
-                var value = new InputEventMIDI { Device = device, Message = message, Channel = status < 0xF0 ? status & 15 : 0 };
-                switch (message)
-                {
-                    case MIDIMessage.NoteOff:
-                    case MIDIMessage.NoteOn: value.Pitch = first; value.Velocity = second; break;
-                    case MIDIMessage.Aftertouch: value.Pitch = first; value.Pressure = second; break;
-                    case MIDIMessage.ControlChange: value.ControllerNumber = first; value.ControllerValue = second; break;
-                    case MIDIMessage.ProgramChange: value.Instrument = first; break;
-                    case MIDIMessage.ChannelPressure: value.Pressure = first; break;
-                    case MIDIMessage.PitchBend: value.Pitch = first | second << 7; break;
-                }
-                return value;
             }
 
             private static unsafe string? GetDeviceInterface(uint device)

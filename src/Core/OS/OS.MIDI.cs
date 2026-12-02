@@ -8,8 +8,9 @@ public sealed partial class OS
     private readonly MIDIInputOwner _midiInputs = new();
 
     /// <summary>Opens and subscribes to the currently available MIDI input sources.</summary>
-    /// <remarks>Opening an active session is a no-op. Desktop Linux uses ALSA Sequencer and Windows uses WinMM.
-    /// Both operate independently of the window and audio backends. Sources added later require close/open.
+    /// <remarks>Opening an active session is a no-op. Desktop Linux uses ALSA Sequencer, Windows uses WinMM,
+    /// and macOS 11 or later uses CoreMIDI with the MIDI 1 protocol.
+    /// These adapters operate independently of the window and audio backends. Sources added later require close/open.
     /// Source indices remain stable until close.
     /// Events arrive before the next engine frame's physics/process stages, or through Input.FlushBufferedEvents
     /// on the active MainLoop's owner thread. No source is a valid empty session.</remarks>
@@ -43,7 +44,8 @@ public sealed partial class OS
 
         private static void EnsurePlatform()
         {
-            if (!OperatingSystem.IsWindows() && (!OperatingSystem.IsLinux() || OperatingSystem.IsAndroid()))
+            if (!OperatingSystem.IsWindows() && !OperatingSystem.IsMacOSVersionAtLeast(11) &&
+                (!OperatingSystem.IsLinux() || OperatingSystem.IsAndroid()))
                 throw new NotSupportedException("MIDI input requires this host's native adapter.");
         }
 
@@ -54,7 +56,15 @@ public sealed partial class OS
             {
                 if (_session is not null) return;
                 _failure = null;
-                try { _session = OperatingSystem.IsWindows() ? WinMMInputSession.Open() : ALSAInputSession.Open(); }
+                try
+                {
+                    if (OperatingSystem.IsMacOS())
+                        _session = CoreMIDIInputSession.Open();
+                    else if (OperatingSystem.IsWindows())
+                        _session = WinMMInputSession.Open();
+                    else
+                        _session = ALSAInputSession.Open();
+                }
                 catch (DllNotFoundException error) { throw new NotSupportedException("The system MIDI input library is unavailable.", error); }
                 catch (EntryPointNotFoundException error) { throw new NotSupportedException("The system MIDI input API is unavailable.", error); }
             }
@@ -124,6 +134,71 @@ public sealed partial class OS
             internal virtual void ValidateSources() { }
             internal abstract InputEventMIDI? Read(out bool available);
             internal abstract void Close();
+        }
+
+        private abstract class CallbackInputSession : Session
+        {
+            protected const int QueueCapacity = 4096;
+            protected readonly object QueueGate = new();
+            protected readonly Queue<(int Device, uint Packed)> Messages = new();
+            protected bool Closed { get; private set; }
+
+            protected void RetireQueue()
+            {
+                lock (QueueGate)
+                {
+                    Closed = true;
+                    Messages.Clear();
+                }
+            }
+
+            protected static InputEventMIDI? Decode(int device, uint packed, string adapter)
+            {
+                var status = (byte)packed;
+                var first = (byte)(packed >> 8);
+                var second = (byte)(packed >> 16);
+                var message = (MIDIMessage)(status < 0xF0 ? status >> 4 : status);
+                var length = message switch
+                {
+                    MIDIMessage.NoteOff or MIDIMessage.NoteOn or MIDIMessage.Aftertouch or MIDIMessage.ControlChange or
+                        MIDIMessage.PitchBend or MIDIMessage.SongPositionPointer => 2,
+                    MIDIMessage.ProgramChange or MIDIMessage.ChannelPressure or MIDIMessage.QuarterFrame or MIDIMessage.SongSelect => 1,
+                    MIDIMessage.TuneRequest or MIDIMessage.TimingClock or MIDIMessage.Start or MIDIMessage.Continue or
+                        MIDIMessage.Stop or MIDIMessage.ActiveSensing or MIDIMessage.SystemReset => 0,
+                    _ => -1,
+                };
+                if (length < 0) return null;
+                if ((length > 0 && first > 127) || (length == 2 && second > 127))
+                    throw new IOException($"A {adapter} MIDI source supplied an invalid message; reset note state and reopen inputs.");
+
+                var value = new InputEventMIDI { Device = device, Message = message, Channel = status < 0xF0 ? status & 15 : 0 };
+                switch (message)
+                {
+                    case MIDIMessage.NoteOff:
+                    case MIDIMessage.NoteOn:
+                        value.Pitch = first;
+                        value.Velocity = second;
+                        break;
+                    case MIDIMessage.Aftertouch:
+                        value.Pitch = first;
+                        value.Pressure = second;
+                        break;
+                    case MIDIMessage.ControlChange:
+                        value.ControllerNumber = first;
+                        value.ControllerValue = second;
+                        break;
+                    case MIDIMessage.ProgramChange:
+                        value.Instrument = first;
+                        break;
+                    case MIDIMessage.ChannelPressure:
+                        value.Pressure = first;
+                        break;
+                    case MIDIMessage.PitchBend:
+                        value.Pitch = first | second << 7;
+                        break;
+                }
+                return value;
+            }
         }
 
         private sealed class ALSAInputSession : Session
