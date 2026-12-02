@@ -8,13 +8,17 @@ Last updated: 2026-11-30
 
 ## Runtime flow
 
-GetName reports Windows/Linux/macOS/Android/iOS/tvOS/Web. Logical CPU count comes from the platform; it can differ from process scheduling capacity. CPU brand data is cached from CPUID where available, otherwise Linux metadata may supply it. Distribution/version queries parse bounded optional Linux metadata with exact keys; empty values retain fallback behavior. GetVersion falls back to the kernel build text on Linux. Missing optional input does not imply a fabricated hardware model.
+GetName reports Windows/Linux/macOS/Android/iOS/tvOS/Web. Logical CPU count comes from the platform; it can differ from process scheduling capacity. GetProcessorName caches CPUID brand data, Linux CPU metadata or the Apple system name in a native macOS arm64 process. Distribution/version queries parse bounded optional Linux metadata with exact keys; empty values retain fallback behavior. GetVersion falls back to the kernel build text on Linux. Missing optional input does not imply a fabricated hardware model.
 
 GetLocale reads current LANG on Linux/FreeBSD, strips the encoding suffix and uses en when the variable is absent. Other hosts use the native preferred locale pointer array, which is freed deterministically. GetLocaleLanguage returns the first language component. These cold queries leave application Culture/catalogs unchanged. Linux sandbox checks use Flatpak/container markers and all of SNAP/SNAP_NAME/SNAP_REVISION; one or two unrelated variables are insufficient. Windows reads the AppContainer flag from the primary process token on each call, releasing the token on both success and failure. Win32Exception preserves the native error code when opening or querying it fails. These sandbox queries run before DisplayServer initialization. macOS, mobile, Web and other profiles without an adapter throw PlatformNotSupportedException.
 
 Host/build/architecture tags are shared with typed settings, including pc/mobile, x86/arm families, pointer bitness, single precision, template configuration and thread profile. Query matching follows the existing case-insensitive typed feature policy. Custom tags are live and runtime-managed; saving settings persists their typed override values, not an implicit activation. OS.HasFeature adds live movie, system-font and renderer observations. Project default overrides use host/custom tags; explicit supplied feature lists preserve their own selection context.
 
 GPU renderer startup captures complete s3tc/rgtc/bptc family support for ordinary native uploads. Compatibility reports no such native upload family and uses existing decoded image input. OS.HasFeature returns false for renderer tags before startup/after shutdown. RenderingServer.HasOSFeature requires an active service, reads immutable data on any thread and returns false for unknown names. A capability query never opens a renderer. Optional system-font discovery can initialize its existing provider on first use.
+
+## Apple Silicon processor name
+
+The runtime reads `machdep.cpu.brand_string` through `sysctlbyname` once per process. The bounded response must contain one nonblank, NUL-terminated UTF-8 name. A failed query or malformed response caches an empty result. The windowless `--processor-name` profile of `Electron2D.FastTests` calls the public API before engine startup and checks cache reuse. The [Host processor name workflow](../../.github/workflows/host-processor-name.yml) compares its output with `/usr/sbin/sysctl -n machdep.cpu.brand_string` on macOS arm64, records the checked-out commit and exercises an unavailable key and malformed response fixtures in `--processor-name-errors`.
 
 ## OS version and device model
 

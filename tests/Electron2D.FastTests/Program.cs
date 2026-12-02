@@ -4,6 +4,18 @@ if (args.Contains("--macos-trash"))
     return;
 }
 
+if (args is ["--processor-name"])
+{
+    ProcessorNameChecks.PrintPublicName();
+    return;
+}
+
+if (args is ["--processor-name-errors"])
+{
+    ProcessorNameChecks.CheckAppleSourceErrors();
+    return;
+}
+
 if (args.Contains("--engine-metadata")) { EngineMetadataChecks.Run(); return; }
 if (args.Contains("--webrtc")) { WebRTCTests.Run(); return; }
 if (args.Contains("--webrtc-close-error")) { WebRTCTests.CloseError(); return; }

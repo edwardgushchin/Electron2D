@@ -106,6 +106,35 @@ public sealed partial class OS
         return end < 0 ? string.Empty : Encoding.UTF8.GetString(bytes[..end]);
     }
 
+    internal static unsafe string ReadAppleProcessorName(string key)
+    {
+        Span<byte> buffer = stackalloc byte[256];
+        buffer.Clear();
+        nuint size = (nuint)buffer.Length;
+        fixed (byte* value = buffer)
+        {
+            int status = QueryAppleSystemValue(key, value, ref size, 0, 0);
+            return DecodeAppleProcessorName(status, buffer, size);
+        }
+    }
+
+    internal static string DecodeAppleProcessorName(int status, ReadOnlySpan<byte> buffer, nuint size)
+    {
+        if (status != 0 || size < 2 || size > (nuint)buffer.Length)
+        {
+            return string.Empty;
+        }
+
+        var bytes = buffer[..((int)size - 1)];
+        if (buffer[(int)size - 1] != 0 || bytes.Contains((byte)0) || !System.Text.Unicode.Utf8.IsValid(bytes))
+        {
+            return string.Empty;
+        }
+
+        var name = Encoding.UTF8.GetString(bytes);
+        return string.IsNullOrWhiteSpace(name) || name.Any(char.IsControl) ? string.Empty : name;
+    }
+
     private static (string Name, string Version) ReadAndroidDistribution()
     {
         ReadOnlySpan<(string Key, string Name)> releases =

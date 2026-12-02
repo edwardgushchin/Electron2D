@@ -337,7 +337,7 @@ Sources: [OS.Host.cs](../../src/Core/OS/OS.Host.cs), [OS.HostIdentity.cs](../../
 | `public static string GetVersionAlias()` | Windows, macOS and Android release branding with version or build. |
 | `public static string GetModelName()` | Native device model or GenericDevice. |
 | `public static int GetProcessorCount()` | Native logical CPU count; zero means unknown. |
-| `public static string GetProcessorName()` | Cached CPUID/Linux CPU model, empty when unavailable. |
+| `public static string GetProcessorName()` | Cached CPU model from CPUID, Linux CPU metadata or macOS arm64 sysctl. |
 | `public static string GetUniqueID()` | Derived Linux installation or Windows hardware profile identifier. Stable across processes while the source stays the same. Reinstalling or switching Windows profiles can change it. Returns an empty string for an unavailable or invalid source. Hosts without an adapter throw `PlatformNotSupportedException`. See [installation and profile identity](../components/host-platform.md#installation-and-profile-identity). |
 | `public static string GetLocale()` | Live host locale, independent of application Culture. |
 | `public static string GetLocaleLanguage()` | Language component, retaining nonstandard system values. |
@@ -371,7 +371,7 @@ Returns the native host logical-core count, possibly zero. It is independent of 
 
 ### GetProcessorName
 
-Caches the available CPUID brand string on supported x86 hosts or a model/Hardware field in bounded Linux CPU input. Empty means unavailable. Complete foreign non-x86 model providers retain their adapter trigger; it does not substitute the architecture name for a CPU model.
+Caches the available CPUID brand string on supported x86 hosts, a model/Hardware field in bounded Linux CPU input, or `machdep.cpu.brand_string` in a native macOS arm64 process. An unavailable source or malformed macOS response yields a cached empty string. The query works before engine startup and opens no window.
 
 ### GetLocale
 
