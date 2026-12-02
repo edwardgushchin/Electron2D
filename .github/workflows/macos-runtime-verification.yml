@@ -26,8 +26,6 @@ jobs:
     if: inputs.cocoa_keyboard_layouts
     runs-on: macos-26
     timeout-minutes: 90
-    env:
-      RestoreAdditionalProjectSources: ${{ github.workspace }}/bin/native-feed
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6
@@ -146,6 +144,7 @@ jobs:
       - name: Run native keyboard layout profile
         shell: bash
         env:
+          RestoreAdditionalProjectSources: ${{ github.workspace }}/bin/native-feed
           SDL_VIDEODRIVER: cocoa
           ELECTRON2D_TEST_COCOA_LAYOUTS: native
         run: |
