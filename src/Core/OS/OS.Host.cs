@@ -249,8 +249,10 @@ public sealed partial class OS
     /// <summary>Reports whether the current application runs in a platform sandbox.</summary>
     /// <returns>On Windows, whether the current process token identifies an AppContainer.
     /// On Linux, whether Flatpak, the complete Snap environment or a host container-manager marker is present.
+    /// On macOS, whether the current process environment contains APP_SANDBOX_CONTAINER_ID.
     /// On Android, true for a confirmed application, isolated process or SDK Sandbox process, and false for a confirmed root or shell host.</returns>
     /// <remarks>Checks are live and independent of DisplayServer initialization.
+    /// The macOS result reflects a mutable environment marker. It cannot establish permissions or detect other restrictions.
     /// Android uses process APIs without an Activity or additional permissions. Application UID detection starts at API 24,
     /// isolated process detection at API 28, root and shell UID confirmation at API 29, and SDK Sandbox detection at API 33.</remarks>
     /// <exception cref="System.ComponentModel.Win32Exception">Windows could not open or query the current process token.</exception>
@@ -260,6 +262,11 @@ public sealed partial class OS
         if (OperatingSystem.IsWindows())
         {
             return IsWindowsAppContainer();
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            return HasEnvironment("APP_SANDBOX_CONTAINER_ID");
         }
 
 #if ANDROID

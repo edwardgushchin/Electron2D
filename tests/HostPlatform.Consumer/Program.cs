@@ -40,6 +40,12 @@ if (args is ["unique-id"])
     throw new InvalidOperationException("The unsupported installation ID query succeeded.");
 }
 
+if (OperatingSystem.IsMacOS() && args is ["sandbox", "plain" or "sandboxed"])
+{
+    MacSandboxChecks.Run(expected: args[1] == "sandboxed");
+    return 0;
+}
+
 if (OperatingSystem.IsWindows())
 {
     if (args is ["sandbox"])

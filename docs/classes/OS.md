@@ -342,7 +342,7 @@ Sources: [OS.Host.cs](../../src/Core/OS/OS.Host.cs), [OS.HostIdentity.cs](../../
 | `public static string GetLocale()` | Live host locale, independent of application Culture. |
 | `public static string GetLocaleLanguage()` | Language component, retaining nonstandard system values. |
 | `public static bool IsDebugBuild()` | Engine assembly's Debug configuration. |
-| `public static bool IsSandboxed()` | Live Windows, Linux and Android application sandbox detection. |
+| `public static bool IsSandboxed()` | Live Windows, Linux, macOS and Android application sandbox detection. |
 | `public static bool HasFeature(string tagName)` | Shared host/custom tags and live movie/font/renderer observations. |
 
 ### GetName
@@ -390,6 +390,8 @@ Observes the engine build symbol. A Release engine remains Release when its cons
 On Windows, this query returns whether the primary token of the current process identifies an AppContainer. It works before DisplayServer initialization and throws Win32Exception with the native error code if the token cannot be opened or queried.
 
 On Linux, Flatpak/container-manager markers or the complete SNAP, SNAP_NAME and SNAP_REVISION environment identify application sandboxing. Each call reads the current markers and environment. Profiles without a native adapter throw PlatformNotSupportedException.
+
+On macOS, the query reports whether `APP_SANDBOX_CONTAINER_ID` is present in the current process environment. It works before DisplayServer initialization. The marker is mutable and cannot establish permissions or detect other restrictions. See [native verification](../components/host-platform.md#application-sandbox).
 
 On Android, the query runs before Activity or DisplayServer startup and requires no additional permissions. It returns true for a confirmed application UID from API 24, an isolated process from API 28, or an SDK Sandbox process from API 33. From API 29, the root and shell UIDs identify hosts outside the application sandbox and return false. API 23 and unconfirmed profiles throw PlatformNotSupportedException. See [Android process classification](../components/host-platform.md#application-sandbox).
 
