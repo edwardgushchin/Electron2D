@@ -286,7 +286,7 @@ The five layout operations require the Cocoa display owner. Each call reads the 
 
 Selection reports a failed TIS request as `InvalidOperationException` with the native status. After successful selection, Cocoa pumps SDL events and physical character queries use the current TIS Unicode keyboard layout immediately, including before the next key down refreshes SDL's keymap. Ordinary input delivery remains on the display pump. A held key retains its captured keycode and label for repeat and release.
 
-Use a logged-in macOS desktop with the U.S. and German sources enabled. The opt-in fixture opens a Cocoa window and compares all five public operations with an independent Objective-C query. It switches U.S. → German → U.S., verifies the physical Y position immediately after each selection and restores the source that was active at entry. It also checks invalid indices, owner-thread rejection and the status reported for a disabled source. Run it from the repository root with the matching macOS native runtime:
+Use a logged-in macOS desktop with the U.S. and German sources enabled. The opt-in fixture opens a Cocoa window and compares all five public operations with an independent Objective-C query. It switches U.S. → German → U.S., verifies the physical Y position immediately after each selection and restores the source that was active at entry. It also checks invalid indices and owner-thread rejection. For the refusal check, the fixture submits a disabled source to TIS at the selection boundary of a valid public request. It checks that the resulting nonzero status reaches the caller as an exception and that the active source stays the same. Run it from the repository root with the matching macOS native runtime:
 
 ```bash
 oracle_dir=$(mktemp -d)
@@ -298,4 +298,6 @@ DYLD_LIBRARY_PATH="$oracle_dir" SDL_VIDEODRIVER=cocoa ELECTRON2D_TEST_COCOA_LAYO
   dotnet run --project tests/Electron2D.Tests/Electron2D.Tests.csproj -c Release
 ```
 
-The Cocoa profile still needs native execution. The T-0184 executor runs Windows and has no macOS WindowServer session or Carbon frameworks. The portable `ELECTRON2D_TEST_COCOA_LAYOUTS=refusal` profile verifies conversion of a nonzero OSStatus to the managed exception.
+The Cocoa profile still needs native execution. The T-0184 executor runs Windows and has no macOS WindowServer session or Carbon frameworks.
+
+The [macOS runtime verification workflow](../../.github/workflows/macos-runtime-verification.yml) runs this profile on `macos-26` with `cocoa_keyboard_layouts` enabled and a `native_run_id` that supplies the audited `Electron2D.MacOS` package for `osx-arm64`. The `cocoa_keyboard_layouts` job records the checked-out commit, console session and enabled TIS sources before building the test runner. The `cocoa-keyboard-layouts-osx-arm64` artifact contains the prerequisite log and the native profile log when the profile runs.

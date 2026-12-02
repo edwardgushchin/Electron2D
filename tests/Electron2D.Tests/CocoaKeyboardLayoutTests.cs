@@ -13,10 +13,9 @@ internal static partial class CocoaKeyboardLayoutTests
         Reject<InvalidOperationException>(() => DisplayServer.KeyboardGetLayoutCount());
         Reject<InvalidOperationException>(() => DisplayServer.KeyboardSetCurrentLayout(0));
 
-        if (profile == "refusal")
+        if (profile == "inactive")
         {
-            CheckSelectionStatus(-50);
-            Console.WriteLine($"Cocoa selection status handling: {_checks} checks passed with an injected OSStatus.");
+            Console.WriteLine($"Inactive display guards: {_checks} checks passed.");
             return;
         }
 
@@ -45,10 +44,7 @@ internal static partial class CocoaKeyboardLayoutTests
 
         try
         {
-            var status = RefuseDisabledInputSource();
-            Check(status != 0, "TIS refuses activation of an installed disabled source.");
-            CheckSelectionStatus(status);
-            Check(ReadNative().Active == initial.Active, "A TIS refusal leaves the active source unchanged.");
+            CheckSelectionRefusal(display, initial);
             CheckSwitch(US, Key.Y);
             CheckSwitch(German, Key.Z);
             CheckSwitch(US, Key.Y);
@@ -74,11 +70,33 @@ internal static partial class CocoaKeyboardLayoutTests
         Console.WriteLine($"Cocoa keyboard layouts: {_checks} checks passed.");
     }
 
-    private static void CheckSelectionStatus(int status)
+    private static void CheckSelectionRefusal(DisplayServer display, Snapshot initial)
     {
-        DisplayServer.CheckCocoaInputSourceSelection(0);
-        var error = Reject<InvalidOperationException>(() => DisplayServer.CheckCocoaInputSourceSelection(status));
-        Check(error.Message.Contains($"OSStatus {status}", StringComparison.Ordinal), "The exception preserves native status.");
+        var requested = initial.Sources.First(source => source.ID != initial.Active);
+        var calls = 0;
+        var status = 0;
+        display.CocoaInputSourceSelectionOverride = source =>
+        {
+            calls++;
+            Check(source != 0, "Selection reaches the native boundary with a source.");
+            status = RefuseDisabledInputSource();
+            return status;
+        };
+
+        try
+        {
+            Reject<ArgumentOutOfRangeException>(() => DisplayServer.KeyboardSetCurrentLayout(-1));
+            Reject<ArgumentOutOfRangeException>(() => DisplayServer.KeyboardSetCurrentLayout(initial.Sources.Length));
+            Check(calls == 0, "Index validation precedes native selection.");
+            var error = Reject<InvalidOperationException>(() => Select(requested.ID));
+            Check(calls == 1 && status != 0, "Public selection receives one nonzero status from TIS.");
+            Check(error.Message.Contains($"OSStatus {status}", StringComparison.Ordinal), "The public exception preserves native status.");
+            Check(ReadNative().Active == initial.Active, "A TIS refusal leaves the active source unchanged.");
+        }
+        finally
+        {
+            display.CocoaInputSourceSelectionOverride = null;
+        }
     }
 
     private static void CheckSwitch(string id, Key expected)

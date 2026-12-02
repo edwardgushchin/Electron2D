@@ -5,6 +5,9 @@ namespace Electron2D;
 
 public sealed partial class DisplayServer
 {
+    // The native fixture supplies a refusal at the selection boundary of its own display.
+    internal Func<nint, int>? CocoaInputSourceSelectionOverride { get; set; }
+
     private static unsafe partial class CocoaKeyboardLayouts
     {
         private const string HIToolbox = "/System/Library/Frameworks/Carbon.framework/Frameworks/HIToolbox.framework/HIToolbox";
@@ -121,10 +124,15 @@ public sealed partial class DisplayServer
                 : ReadString(CFArrayGetValueAtIndex(languages, 0));
         }
 
-        internal static void Activate(int index)
+        internal static void Activate(int index, Func<nint, int>? selectOverride)
         {
             using var sources = new InputSources();
-            CheckCocoaInputSourceSelection(TISSelectInputSource(sources.At(index)));
+            var source = sources.At(index);
+            var status = selectOverride?.Invoke(source) ?? TISSelectInputSource(source);
+            if (status != 0)
+            {
+                throw new InvalidOperationException($"macOS refused to select the input source (OSStatus {status}).");
+            }
         }
 
         internal static SDL.Keycode? Translate(SDL.Scancode scancode, SDL.Keymod state)
@@ -277,11 +285,5 @@ public sealed partial class DisplayServer
         [LibraryImport(CoreFoundation)] private static partial nint CFStringGetLength(nint text);
         [LibraryImport(CoreFoundation)] private static partial void CFStringGetCharacters(nint text, CFRange range, char* characters);
         [LibraryImport(CoreFoundation)] private static partial nint CFDataGetBytePtr(nint data);
-    }
-
-    internal static void CheckCocoaInputSourceSelection(int status)
-    {
-        if (status != 0)
-            throw new InvalidOperationException($"macOS refused to select the input source (OSStatus {status}).");
     }
 }

@@ -98,7 +98,7 @@ public sealed partial class DisplayServer
             throw new NotSupportedException("Selecting the system keyboard layout requires a Wayland compositor protocol.");
         if (display.UsesCocoaKeyboardLayouts)
         {
-            CocoaKeyboardLayouts.Activate(index);
+            CocoaKeyboardLayouts.Activate(index, display.CocoaInputSourceSelectionOverride);
             SDL.PumpEvents();
         }
         else if (display.UsesX11KeyboardLayouts)
