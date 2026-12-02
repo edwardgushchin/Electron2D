@@ -118,6 +118,16 @@ These operations use Android API 23 or later. On earlier Android versions and
 on Windows, Linux, macOS, iOS, tvOS and Web, both requests return `false` and the
 query returns an empty array.
 
+`OS.RevokeGrantedPermissions()` uses Android's
+[`Context.revokeSelfPermissionsOnKill`](https://developer.android.com/reference/android/content/Context#revokeSelfPermissionsOnKill(java.util.Collection%3Cjava.lang.String%3E))
+on API 33 or later. It reads the same list of granted dangerous permissions
+without needing an active Activity. With an empty list it skips the system call.
+Normal permissions remain granted. Android performs the revocation asynchronously
+and terminates the processes running under the app UID when safe. An app in the
+foreground or serving an active manifest component can delay revocation. Read a
+fresh grant snapshot when the app next starts. The method has no effect on
+Android API 32 and earlier or on other hosts.
+
 The Activity forwards SDK callbacks to SDL. Its own request results match the
 request code and originating loop. An interrupted Android request reports denial
 if its Activity and loop are still active. Direct SDK requests retain their
@@ -167,6 +177,16 @@ The consumer compares snapshots with Android PackageManager before and after
 decisions. All seven scenarios passed on the Android API 36 x86-64 emulator
 using the Release application. Earlier direct SDK evidence is retained under
 `bin/physics-permissions/2026-10-26/`.
+
+With the standard manifest, use `--mode public-revoke` on API 33+ to grant
+microphone access through the system dialog and schedule revocation through
+the public API. The controller sends the app to the background, waits for
+Android to terminate it, and relaunches it in the same installation. The new
+process verifies that the public grant snapshot and PackageManager agree and
+that the normal vibration permission remains granted. Use
+`--mode public-revoke-empty` for the empty grant list and
+`--mode public-revoke-unsupported` on API 23–32 for a granted microphone
+permission that stays granted.
 
 Use `--bulk` for mixed decisions, both orders of overlapping requests, a
 partially granted package, an already-granted package and Activity destruction.

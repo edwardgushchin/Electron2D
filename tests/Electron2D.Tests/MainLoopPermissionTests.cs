@@ -8,6 +8,7 @@ internal static class MainLoopPermissionTests
         if (!OperatingSystem.IsAndroid())
         {
             Check(!OS.RequestPermission("android.permission.CAMERA"), "Unsupported hosts cannot report a grant");
+            OS.RevokeGrantedPermissions();
             Check(OS.GetGrantedPermissions().Length == 0, "Unsupported hosts have no Android grants");
         }
         VerifyBatchAndFailure();

@@ -28,6 +28,22 @@ public sealed partial class OS
     /// <remarks>This query does not require an active window and never presents a prompt.</remarks>
     public static string[] GetGrantedPermissions() => Service.GetGrantedPermissionsCore();
 
+    /// <summary>Schedules revocation of the application's granted dangerous permissions on Android API 33 or later.</summary>
+    /// <remarks>Android revokes the permissions asynchronously when it can safely terminate the app's processes.
+    /// The request needs no active window and leaves normal permissions granted.
+    /// An empty grant list, earlier Android versions and other hosts have no effect.</remarks>
+    public static void RevokeGrantedPermissions() => Service.RevokeGrantedPermissionsCore();
+
+    private void RevokeGrantedPermissionsCore()
+    {
+#if ANDROID
+        if (OperatingSystem.IsAndroidVersionAtLeast(33))
+        {
+            AndroidWindowHost.RevokeGrantedPermissions();
+        }
+#endif
+    }
+
     private bool RequestPermissionCore(string name)
     {
 #if ANDROID

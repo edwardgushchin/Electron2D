@@ -4,7 +4,7 @@ using Electron2D;
 
 namespace PermissionsAndroid;
 
-internal sealed class PublicPermissionWindow(string mode, Func<Activity> activity) : Window
+internal sealed class PublicPermissionWindow(string mode, Func<Activity> activity, Action<string> report) : Window
 {
     private const string Audio = Android.Manifest.Permission.RecordAudio;
     private const string Camera = Android.Manifest.Permission.Camera;
@@ -35,6 +35,23 @@ internal sealed class PublicPermissionWindow(string mode, Func<Activity> activit
             _owner = Environment.CurrentManagedThreadId;
             Tree!.OnRequestPermissionsResult += Record;
             CheckList();
+            if (mode is "public-revoke-empty" or "public-revoke-restarted")
+            {
+                Require(OperatingSystem.IsAndroidVersionAtLeast(33), "expected Android API 33 or later");
+                CheckRevocationState(false);
+                if (mode == "public-revoke-empty")
+                {
+                    OS.RevokeGrantedPermissions();
+                }
+                return;
+            }
+            if (mode is "public-revoke" or "public-revoke-unsupported")
+            {
+                Require(OperatingSystem.IsAndroidVersionAtLeast(33) == (mode == "public-revoke"), "expected Android version");
+                CheckRevocationState(false);
+                Require(!OS.RequestPermission(Audio), "microphone request is pending");
+                return;
+            }
             Require(!OS.RequestPermission(""), "empty name");
             Require(!OS.RequestPermission("RECORD_AUDIO"), "short name");
             Require(!OS.RequestPermission(Audio + " "), "trailing whitespace");
@@ -124,6 +141,37 @@ internal sealed class PublicPermissionWindow(string mode, Func<Activity> activit
             }
         }
 
+        if (mode == "public-revoke")
+        {
+            if (!_retried && _results.Count > 0 && DisplayServer.WindowIsFocused())
+            {
+                _retried = true;
+                Require(_results.SequenceEqual(new[] { (Audio, true) }), "microphone grant callback");
+                CheckRevocationState(true);
+                OS.RevokeGrantedPermissions();
+                CheckRevocationState(true);
+                report("SCHEDULED public-revoke");
+            }
+            return;
+        }
+
+        if (mode is "public-revoke-empty" or "public-revoke-restarted" or "public-revoke-unsupported")
+        {
+            if (mode != "public-revoke-unsupported" || _results.Count > 0)
+            {
+                if (++_settledFrames == 1 && mode == "public-revoke-unsupported")
+                {
+                    CheckRevocationState(true);
+                    OS.RevokeGrantedPermissions();
+                }
+                if (_settledFrames == 120)
+                {
+                    Tree!.Quit();
+                }
+            }
+            return;
+        }
+
         if (mode == "public-retry" && _results.Count == 1 && !_retried)
         {
             _retried = true;
@@ -164,6 +212,15 @@ internal sealed class PublicPermissionWindow(string mode, Func<Activity> activit
 
     internal string Verify()
     {
+        if (mode is "public-revoke-empty" or "public-revoke-restarted" or "public-revoke-unsupported")
+        {
+            var retained = mode == "public-revoke-unsupported";
+            Require(_started && (retained ? _results.SequenceEqual(new[] { (Audio, true) }) : _results.Count == 0),
+                "exact callbacks for the revocation scenario");
+            CheckRevocationState(retained);
+            return retained ? "microphone=granted vibrate=granted" : "microphone=denied camera=denied vibrate=granted";
+        }
+
         (string Name, bool Granted)[] expected = mode switch
         {
             "public-order" or "public-single-bulk" or "public-bulk-single" => [(Audio, true), (Camera, false)],
@@ -195,6 +252,19 @@ internal sealed class PublicPermissionWindow(string mode, Func<Activity> activit
         Require(OS.RequestPermission(Camera) == (mode == "public-bulk-granted"), "single result after Activity destruction");
         Require(OS.RequestPermissions() == complete, "batch result after Activity destruction");
         return string.Join(",", _results.Select(result => $"{result.Name}:{result.Granted}"));
+    }
+
+    private void CheckRevocationState(bool audioGranted)
+    {
+        var context = Application.Context;
+        var packages = context.PackageManager!;
+        Require((packages.CheckPermission(Audio, context.PackageName!) == Permission.Granted) == audioGranted,
+            "microphone grant in PackageManager");
+        Require(packages.CheckPermission(Camera, context.PackageName!) == Permission.Denied, "camera remains denied");
+        Require(packages.CheckPermission(Android.Manifest.Permission.Vibrate, context.PackageName!) == Permission.Granted,
+            "normal vibration permission remains granted");
+        Require(OS.GetGrantedPermissions().SequenceEqual(audioGranted ? [Audio] : Array.Empty<string>()),
+            "public grant snapshot contains exactly the expected dangerous grants");
     }
 
     private void CheckList()

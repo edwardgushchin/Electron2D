@@ -65,6 +65,16 @@ internal static partial class AndroidWindowHost
     [SupportedOSPlatform("android23.0")]
     internal static string[] GetGrantedPermissions() => GetDangerousPermissions(Permission.Granted);
 
+    [SupportedOSPlatform("android33.0")]
+    internal static void RevokeGrantedPermissions()
+    {
+        var granted = GetGrantedPermissions();
+        if (granted.Length > 0)
+        {
+            Application.Context.RevokeSelfPermissionsOnKill(granted);
+        }
+    }
+
     [SupportedOSPlatform("android23.0")]
     private static string[] GetDangerousPermissions(Permission state)
     {

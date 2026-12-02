@@ -75,7 +75,11 @@ public sealed class GameApplication(nint handle, JniHandleOwnership ownership) :
     {
         ProjectSettings.Set(ProjectSettings.RenderingMethod, "compatibility");
         ProjectSettings.Set(ProjectSettings.RenderingFallback, false);
-        var window = new PublicPermissionWindow(mode, () => _activities.Current!);
+        var window = new PublicPermissionWindow(mode, () => _activities.Current!, line =>
+        {
+            File.WriteAllText(IOPath.Combine(directory, "result"), line);
+            Log.Info("PermissionResult", line);
+        });
         await Engine.RunAsync(window);
         await _activities.Destroyed.Task.WaitAsync(TimeSpan.FromSeconds(15));
         var results = window.Verify();

@@ -32,6 +32,9 @@ EXPECTED_DIALOGS = {
     "public-bulk-granted": [],
     "public-bulk-finish": [],
     "public-bulk-empty": [],
+    "public-revoke": [("audio", True)],
+    "public-revoke-empty": [],
+    "public-revoke-unsupported": [("audio", True)],
     "public-location-allow": [("location-foreground", True), ("location-background", False)],
     "public-location-deny": [("location-foreground", False)],
     "public-location-background": [("location-background", False)],
@@ -95,6 +98,54 @@ def run(apk, serial, output, modes):
         assert len(coords) == 4
         command("shell", "input", "tap", str((coords[0] + coords[2]) // 2), str((coords[1] + coords[3]) // 2))
 
+    def write_mode(case, mode):
+        mode_file = case / mode
+        mode_file.write_text(mode + "\n")
+        command("push", str(mode_file), "/data/local/tmp/e2d-permission-mode")
+        command("shell", "run-as", PACKAGE, "mkdir", "-p", "files")
+        command("shell", "run-as", PACKAGE, "cp", "/data/local/tmp/e2d-permission-mode", "files/mode")
+
+    def process_id():
+        return command("shell", "pidof", PACKAGE, check=False).stdout.strip()
+
+    def read_receipt():
+        return command("shell", "run-as", PACKAGE, "cat", "files/result", check=False).stdout.strip()
+
+    def launch_app(path):
+        launch = command("shell", "am", "start", "-W", "-n", PACKAGE + "/org.electron2d.GameActivity").stdout
+        path.write_text(launch)
+        # A cold start can outlast Activity Manager's wait. The process and
+        # scenario receipt are checked separately.
+        statuses = [line for line in launch.splitlines() if line.startswith("Status: ")]
+        assert "Error:" not in launch and statuses in (["Status: ok"], ["Status: timeout"]), launch
+        pid = process_id()
+        assert pid.isdigit(), "The native application must start before permission interaction"
+        return pid
+
+    def verify_revocation_after_restart(case, pid):
+        assert process_id() == pid, "Android must defer revocation while the app is foregrounded"
+        command("shell", "input", "keyevent", "KEYCODE_HOME")
+        # Android can start its revocation timer only after the Activity stops.
+        deadline = time.monotonic() + 180
+        while process_id():
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Android did not terminate the backgrounded process after self-revocation")
+            time.sleep(.5)
+
+        command("shell", "run-as", PACKAGE, "rm", "files/result")
+        write_mode(case, "public-revoke-restarted")
+        new_pid = launch_app(case / "restart.txt")
+        assert new_pid != pid, "Verification must run in a new process"
+        (case / "restart-pid.txt").write_text(new_pid + "\n")
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            receipt = read_receipt()
+            if receipt:
+                return receipt
+            assert process_id() == new_pid, "Restarted process exited before checking permission state"
+            time.sleep(.5)
+        raise TimeoutError("Restarted process did not report permission state")
+
     assert command("shell", "getprop", "ro.kernel.qemu").stdout.strip() == "1"
     assert not command("shell", "pm", "path", PACKAGE, check=False).stdout.strip(), "Test package must initially be absent"
     (output / "device.json").write_text(json.dumps({"serial": serial, "avd": command("emu", "avd", "name").stdout,
@@ -117,27 +168,24 @@ def run(apk, serial, output, modes):
                 command("shell", "pm", "grant", PACKAGE, "android.permission.ACCESS_FINE_LOCATION")
             if mode == "public-sensors-background":
                 command("shell", "pm", "grant", PACKAGE, "android.permission.BODY_SENSORS")
-            (case / "mode").write_text(mode + "\n")
-            command("push", str(case / "mode"), "/data/local/tmp/e2d-permission-mode")
-            command("shell", "run-as", PACKAGE, "mkdir", "-p", "files")
-            command("shell", "run-as", PACKAGE, "cp", "/data/local/tmp/e2d-permission-mode", "files/mode")
-            launch = command("shell", "am", "start", "-W", "-n", PACKAGE + "/org.electron2d.GameActivity").stdout
-            (case / "launch.txt").write_text(launch)
-            assert "Error:" not in launch and "Status: ok" in launch, launch
-            pid = command("shell", "pidof", PACKAGE, check=False).stdout.strip()
-            assert pid.isdigit(), "The native application must start before permission interaction"
+            write_mode(case, mode)
+            pid = launch_app(case / "launch.txt")
             (case / "pid.txt").write_text(pid + "\n")
             deadline = time.monotonic() + 150
             clicked = []
             expected = EXPECTED_DIALOGS[mode]
             last_tap = None
             while time.monotonic() < deadline:
-                receipt = command("shell", "run-as", PACKAGE, "cat", "files/result", check=False).stdout.strip()
+                receipt = read_receipt()
                 if receipt:
+                    if mode == "public-revoke" and receipt == "SCHEDULED public-revoke":
+                        (case / "scheduled.txt").write_text(receipt + "\n")
+                        receipt = verify_revocation_after_restart(case, pid)
                     (case / "result.txt").write_text(receipt + "\n")
-                    assert receipt.startswith(f"RESULT {mode} PASS"), receipt
+                    expected_mode = "public-revoke-restarted" if mode == "public-revoke" else mode
+                    assert receipt.startswith(f"RESULT {expected_mode} PASS"), receipt
                     break
-                assert command("shell", "pidof", PACKAGE, check=False).stdout.strip() == pid, "Native host exited before its result"
+                assert process_id() == pid, "Native host exited before its result"
                 dump = command("shell", "uiautomator", "dump", "/data/local/tmp/e2d-permission-ui.xml", check=False)
                 # Some Android versions return zero on a failed dump and leave the previous XML in place.
                 if dump.returncode == 0 and "dumped to:" in dump.stdout:

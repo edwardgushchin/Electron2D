@@ -2,6 +2,12 @@
   "mappings": [
     {"godot": "ProjectSettings::method:add_property_info(Dictionary:)", "electron2d": "method:Electron2D.ProjectSettings.AddPropertyInfo`1(ProjectSetting<T>,Electron2D.PropertyHint,System.String)", "reason": "Typed projection of the property-info dictionary."},
     {
+      "godot": "OS::method:revoke_granted_permissions()",
+      "electron2d": "method:Electron2D.OS.RevokeGrantedPermissions()",
+      "state": "Partial",
+      "reason": "ADRs 0004/0021/0095: Android API 33+ schedules revocation of the current application's granted dangerous permissions when Android can safely terminate its processes. Empty grant lists skip the system call. Earlier Android versions and other hosts have no effect. Clearing saved access to user-selected folders on sandboxed macOS remains unimplemented. See [Android app permissions](../../components/main-loop.md#native-permission-results)."
+    },
+    {
       "godot": "OS::method:request_permission(String:)",
       "electron2d": "method:Electron2D.OS.RequestPermission(System.String)",
       "state": "Partial",

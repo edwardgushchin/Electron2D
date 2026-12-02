@@ -157244,6 +157244,19 @@
     "value": null
   },
   {
+    "id": "method:Electron2D.OS.RevokeGrantedPermissions()",
+    "kind": "method",
+    "declaringType": "Electron2D.OS",
+    "name": "RevokeGrantedPermissions",
+    "signature": "public static System.Void RevokeGrantedPermissions()",
+    "visibility": "public",
+    "baseType": null,
+    "interfaces": null,
+    "parameters": [],
+    "returnType": "System.Void",
+    "value": null
+  },
+  {
     "id": "method:Electron2D.OS.SetEnvironment(System.String,System.String)",
     "kind": "method",
     "declaringType": "Electron2D.OS",
