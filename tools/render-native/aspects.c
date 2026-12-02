@@ -1,6 +1,7 @@
 #include "pinned-core.h"
 #include "memory-layout.h"
 #include "stencil.h"
+#include "d3d12-views.h"
 #include <SDL3/SDL_vulkan.h>
 
 #if defined(_WIN32)
@@ -22,7 +23,8 @@ static VkFormat depth_format(SDL_GPUTextureFormat format)
 }
 E2D_EXPORT int e2d_render_aspect_support(SDL_GPUDevice *device, uint32_t abi, SDL_GPUTextureFormat format)
 {
-    if (!device || (abi < 1 || abi > 4)) return -1;
+    if (!device || (abi < 1 || abi > 5)) return -1;
+    if (abi == 5) return format == SDL_GPU_TEXTUREFORMAT_D32_FLOAT && e2d_d3d12_device(device);
     if (!e2d_render_pinned_core() || SDL_strcmp(SDL_GetGPUDeviceDriver(device), "vulkan") != 0) return 0;
     if (abi >= 3) return format == SDL_GPU_TEXTUREFORMAT_R8_UINT ? e2d_render_stencil_support(device, 1, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | (abi == 4 ? SDL_GPU_TEXTUREUSAGE_GRAPHICS_STORAGE_READ : 0), 0) : 0;
     VulkanRenderer *r = (VulkanRenderer *)device->driverData; VkFormat native = depth_format(format);
@@ -86,6 +88,8 @@ static void transition(VulkanCommandBuffer *c, VulkanTexture *t, const SDL_GPUTe
 }
 E2D_EXPORT int e2d_render_aspect_transfer(SDL_GPUDevice *device, uint32_t abi, SDL_GPUCommandBuffer *commands, const SDL_GPUTextureRegion *region, SDL_GPUTransferBuffer *transfer, uint32_t depth_offset, uint32_t stencil_offset, uint32_t upload)
 {
+    if (abi == 2)
+        return !upload && !stencil_offset ? e2d_d3d12_depth_download(device, commands, region, transfer, depth_offset) : -1;
     VulkanCommandBuffer *c = command_for(device, abi, commands);
     if (!c || !region || !region->texture || !transfer || upload > 1 || depth_offset % 4 || stencil_offset % 4) return -1;
     VulkanRenderer *r = c->renderer;

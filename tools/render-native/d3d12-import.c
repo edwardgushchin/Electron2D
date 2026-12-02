@@ -24,6 +24,102 @@ bool e2d_d3d12_device(SDL_GPUDevice *device)
 }
 
 #if defined(SDL_PLATFORM_WIN32)
+// Use SDL's command ownership lists so cancellation and fence completion release the pins.
+#define RETAIN_D3D12(type, resource, items, count, capacity) do { \
+    bool found = false; \
+    for (uint32_t i = 0; i < (count); ++i) { \
+        if ((items)[i] == (resource)) { \
+            found = true; \
+            break; \
+        } \
+    } \
+    if (!found) { \
+        if ((count) == (capacity)) { \
+            if ((capacity) > UINT32_MAX / 2) return -1; \
+            uint32_t next = (capacity) ? (capacity) * 2 : 16; \
+            if (next > SIZE_MAX / sizeof(type *)) return -1; \
+            type **grown = SDL_realloc((items), next * sizeof(type *)); \
+            if (!grown) return -1; \
+            (items) = grown; \
+            (capacity) = next; \
+        } \
+        SDL_AtomicIncRef(&(resource)->referenceCount); \
+        (items)[(count)++] = (resource); \
+    } \
+} while (0)
+#endif
+
+int e2d_d3d12_depth_download(SDL_GPUDevice *device, SDL_GPUCommandBuffer *commands,
+    const SDL_GPUTextureRegion *region, SDL_GPUTransferBuffer *transfer, uint32_t offset)
+{
+#if defined(SDL_PLATFORM_WIN32)
+    if (!commands || !region || !region->texture || !transfer ||
+        offset % D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT || !e2d_d3d12_device(device)) return -1;
+    D3D12CommandBuffer *command = (D3D12CommandBuffer *)commands;
+    if (command->common.device != device || command->renderer != (D3D12Renderer *)device->driverData ||
+        !command->graphicsCommandList ||
+        (device->debug_mode && (command->common.submitted || !command->common.copy_pass.in_progress))) return -1;
+    D3D12TextureContainer *container = (D3D12TextureContainer *)region->texture;
+    const SDL_GPUTextureCreateInfo *info = &container->header.info;
+    D3D12Texture *texture = container->activeTexture;
+    D3D12BufferContainer *download = (D3D12BufferContainer *)transfer;
+    D3D12Buffer *buffer = download->activeBuffer;
+    if (!texture || !buffer || download->type != D3D12_BUFFER_TYPE_DOWNLOAD ||
+        info->format != SDL_GPU_TEXTUREFORMAT_D32_FLOAT || info->sample_count != SDL_GPU_SAMPLECOUNT_1 ||
+        !(info->usage & SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET) ||
+        (info->type != SDL_GPU_TEXTURETYPE_2D && info->type != SDL_GPU_TEXTURETYPE_2D_ARRAY) ||
+        region->layer >= info->layer_count_or_depth || region->mip_level >= info->num_levels ||
+        region->x || region->y || region->z || region->d != 1 ||
+        region->w != SDL_max(1u, info->width >> region->mip_level) ||
+        region->h != SDL_max(1u, info->height >> region->mip_level)) return -1;
+    uint32_t slot = region->layer * info->num_levels + region->mip_level;
+    if (slot >= texture->subresourceCount) return -1;
+    uint32_t index = texture->subresources[slot].index;
+    const uint32_t alignment = D3D12_TEXTURE_DATA_PITCH_ALIGNMENT;
+    uint32_t pitch = (region->w * 4 + alignment - 1) & ~(alignment - 1);
+    if (offset + (uint64_t)pitch * region->h > download->size) return -1;
+
+    RETAIN_D3D12(D3D12Texture, texture, command->usedTextures, command->usedTextureCount, command->usedTextureCapacity);
+    RETAIN_D3D12(D3D12Buffer, buffer, command->usedBuffers, command->usedBufferCount, command->usedBufferCapacity);
+    D3D12_TEXTURE_COPY_LOCATION source = { 0 };
+    D3D12_TEXTURE_COPY_LOCATION destination = { 0 };
+    source.pResource = texture->resource;
+    source.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+    source.SubresourceIndex = index;
+    destination.pResource = buffer->handle;
+    destination.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+    destination.PlacedFootprint.Offset = offset;
+    destination.PlacedFootprint.Footprint = (D3D12_SUBRESOURCE_FOOTPRINT){
+        DXGI_FORMAT_R32_FLOAT, region->w, region->h, 1, pitch
+    };
+
+    // Match the pinned SDL default state for sampled and attachment-only depth textures.
+    D3D12_RESOURCE_STATES idle = info->usage & SDL_GPU_TEXTUREUSAGE_SAMPLER
+        ? D3D12_RESOURCE_STATE_ALL_SHADER_RESOURCE : D3D12_RESOURCE_STATE_DEPTH_WRITE;
+    D3D12_RESOURCE_BARRIER barrier = { 0 };
+    barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+    barrier.Transition = (D3D12_RESOURCE_TRANSITION_BARRIER){
+        texture->resource, index, idle, D3D12_RESOURCE_STATE_COPY_SOURCE
+    };
+    ID3D12GraphicsCommandList_ResourceBarrier(command->graphicsCommandList, 1, &barrier);
+    // D3D12 requires a null source box for a depth-stencil resource.
+    ID3D12GraphicsCommandList_CopyTextureRegion(command->graphicsCommandList, &destination, 0, 0, 0, &source, NULL);
+    barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_SOURCE;
+    barrier.Transition.StateAfter = idle;
+    ID3D12GraphicsCommandList_ResourceBarrier(command->graphicsCommandList, 1, &barrier);
+    return 1;
+#else
+    (void)device;
+    (void)commands;
+    (void)region;
+    (void)transfer;
+    (void)offset;
+    return -1;
+#endif
+}
+#undef RETAIN_D3D12
+
+#if defined(SDL_PLATFORM_WIN32)
 #define VIEW_SOURCE "Electron2D.render.d3d12_view_source"
 static const SDL_GPUTextureUsageFlags storage = SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_READ |
     SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_WRITE | SDL_GPU_TEXTUREUSAGE_COMPUTE_STORAGE_SIMULTANEOUS_READ_WRITE;

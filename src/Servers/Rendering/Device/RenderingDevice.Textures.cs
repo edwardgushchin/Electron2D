@@ -156,7 +156,7 @@ public sealed unsafe partial class RenderingDevice
         else if ((usageFlags & TextureUsageBits.DepthStencilAttachment) != 0) return false;
         var native = NativeFormat(format);
         if (format == DataFormat.S8UINT) return StencilSupported(usageFlags);
-        if (DepthFormat(format) && (usageFlags & (TextureUsageBits.CanUpdate | TextureUsageBits.CanCopyFrom | TextureUsageBits.CanCopyTo | TextureUsageBits.CPURead)) != 0 && !DepthTransfersSupported(format)) return false;
+        if (DepthFormat(format) && !DepthTransferUsageSupported(format, usageFlags)) return false;
         if ((usageFlags & TextureUsageBits.InputAttachment) != 0 && (DepthFormat(format) ? !DepthTransfersSupported(format, graphicsInputs: true) : native == SDL.GPUTextureFormat.Invalid || !SDL.GPUTextureSupportsFormat(Device, native, SDL.GPUTextureType.TextureType2D, SDL.GPUTextureUsageFlags.ColorTarget | SDL.GPUTextureUsageFlags.Sampler))) return false;
         var privateTarget = DepthFormat(format) && (usageFlags & TextureUsageBits.InputAttachment) != 0 ? TextureUsageBits.DepthStencilAttachment : 0;
         var nativeUsage = NativeUsage(usageFlags | privateTarget);
@@ -296,11 +296,13 @@ public sealed unsafe partial class RenderingDevice
     /// <param name="texture">Live texture owned by this device.</param>
     /// <param name="layer">Zero-based layer.</param>
     /// <returns>A copied layer mip chain with original compressed blocks and no native row padding. Depth/stencil uses the portable packed encoding with zero unused bits.</returns>
+    /// <remarks>Direct3D 12 supports single-sample D32SFLOAT depth readback through its native adapter. Each texel is a little-endian IEEE single.</remarks>
     public byte[] TextureGetData(RID texture, uint layer) { var entry = Get(texture, Kind.Texture); var bytes = new byte[entry.Size]; TextureGetData(texture, layer, bytes.AsSpan()); return bytes; }
     /// <summary>Synchronizes and reads one tightly packed layer mip chain, including original compressed blocks, into caller-owned storage.</summary>
     /// <param name="texture">Live texture owned by this device.</param>
     /// <param name="layer">Zero-based layer.</param>
     /// <param name="destination">Storage with the exact layer byte capacity.</param>
+    /// <remarks>Uses the same format and backend support as the array-returning overload.</remarks>
     public void TextureGetData(RID texture, uint layer, Span<byte> destination)
     {
         IdleList(); var entry = ReadableTexture(texture, layer);
@@ -320,7 +322,7 @@ public sealed unsafe partial class RenderingDevice
     /// <param name="layer">Zero-based layer.</param>
     /// <param name="callback">Receives tight mip-chain bytes on the creating thread.</param>
     /// <remarks>End the compute list and queue the read. Local devices use Submit/Sync; the retained renderer device completes before FramePostDraw. This shares buffer readback FIFO,
-    /// callback-error, reentrancy and cancellation behavior. Later texture updates cannot replace the snapshot.</remarks>
+    /// callback-error, reentrancy and cancellation behavior. Later writes cannot replace the snapshot. This uses the same format and backend support as synchronous readback.</remarks>
     public void TextureGetDataAsync(RID texture, uint layer, Action<byte[]> callback)
     {
         IdleList(); ArgumentNullException.ThrowIfNull(callback); var entry = ReadableTexture(texture, layer);
@@ -332,7 +334,7 @@ public sealed unsafe partial class RenderingDevice
     /// <param name="destination">Exact tight mip-chain capacity; keep valid and untouched until completion.</param>
     /// <param name="callback">Runs after the destination is filled on the owner thread.</param>
     /// <remarks>Preparation must cover the largest physical mip-chain size and peak concurrent request count.
-    /// Device disposal cancels undelivered callbacks. Memory accessors cannot reenter this device.</remarks>
+    /// Device disposal cancels undelivered callbacks. Memory accessors cannot reenter this device. This uses the same format and backend support as synchronous readback.</remarks>
     public void TextureGetDataAsync(RID texture, uint layer, Memory<byte> destination, Action callback)
     {
         IdleList(); ArgumentNullException.ThrowIfNull(callback); var entry = ReadableTexture(texture, layer);

@@ -235,7 +235,7 @@ int main(int argc, char **argv)
     depth.minimum = 0; depth.back_reference = 256; require(e2d_render_depth_pipeline((SDL_GPUDevice *)(uintptr_t)1, 1, (const SDL_GPUGraphicsPipelineCreateInfo *)(uintptr_t)1, 1, 0, &samples, &depth) == NULL);
     require(e2d_render_aspect_support(NULL, 1, SDL_GPU_TEXTUREFORMAT_D32_FLOAT) == -1);
     require(e2d_render_aspect_support(NULL, 2, SDL_GPU_TEXTUREFORMAT_D32_FLOAT) == -1);
-    require(e2d_render_aspect_support((SDL_GPUDevice *)(uintptr_t)1, 5, SDL_GPU_TEXTUREFORMAT_D32_FLOAT) == -1);
+    require(e2d_render_aspect_support((SDL_GPUDevice *)(uintptr_t)1, 6, SDL_GPU_TEXTUREFORMAT_D32_FLOAT) == -1);
     require(e2d_render_depth_resolve_support(NULL, 1) == -1);
     require(e2d_render_depth_resolve_support((SDL_GPUDevice *)(uintptr_t)1, 0) == -1);
     require(e2d_render_depth_resolve_create(NULL, 1, NULL, NULL, 1, 1) == NULL);

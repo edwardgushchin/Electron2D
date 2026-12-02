@@ -659,6 +659,8 @@ Updates one complete layer including every mip level.
 
 Image data uses exact tightly packed mip chains per layer with hidden native offsets. Direct3D 12 BC3 reads preserve all encoded blocks of each mip, including partial edges, and strip native row padding. The array and Memory asynchronous overloads share buffer readback completion, FIFO, cancellation and reentrancy rules. See [image profile and remaining dependencies](../components/local-compute.md#device-images-and-samplers).
 
+Direct3D 12 also reads single-sample D32SFLOAT attachments with CPURead or CanCopyFrom. All readback overloads return four little-endian IEEE bytes per texel with native row and mip padding removed. See [depth readback scope](../components/depth-texture-transfers.md).
+
 ## Regional image transfer members
 
 <a id="member-52ac7894a778"></a>

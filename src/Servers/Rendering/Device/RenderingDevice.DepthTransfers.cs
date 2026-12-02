@@ -21,6 +21,30 @@ public sealed unsafe partial class RenderingDevice
     }
     private void RequireDepthTransfers(DataFormat format)
     { if (!DepthTransfersSupported(format)) throw new NotSupportedException("Depth/stencil transfers require the native aspect adapter and format support."); }
+    private bool DepthTransferUsageSupported(DataFormat format, TextureUsageBits usage)
+    {
+        if ((usage & (TextureUsageBits.CanUpdate | TextureUsageBits.CanCopyTo)) != 0)
+            return DepthTransfersSupported(format);
+        if ((usage & (TextureUsageBits.CPURead | TextureUsageBits.CanCopyFrom)) == 0)
+            return true;
+        if (TextureDriver != "direct3d12")
+            return DepthTransfersSupported(format);
+        if (format != DataFormat.D32SFLOAT)
+            return false;
+
+        const uint readback = 1u << 12;
+        if ((_depthTransferChecked & readback) == 0)
+        {
+            try
+            {
+                if (NativeAspectSupport(Device, 5, NativeFormat(format)) == 1)
+                    _depthTransferSupported |= readback;
+            }
+            catch (EntryPointNotFoundException) { }
+            _depthTransferChecked |= readback;
+        }
+        return (_depthTransferSupported & readback) != 0;
+    }
     private static uint DepthBytes(DataFormat format) => format == DataFormat.S8UINT ? 0u : format == DataFormat.D16UNORM ? 2u : 4u;
     private static uint DepthPackedBytes(DataFormat format) => format == DataFormat.S8UINT ? 1u : format == DataFormat.D32SFLOATS8UINT ? 8u : DepthBytes(format);
     private static uint AlignAspect(uint value) => checked((value + 3) & ~3u);
@@ -72,8 +96,8 @@ public sealed unsafe partial class RenderingDevice
             if (info.DownloadOffsets is { } downloads)
             {
                 var width = Math.Max(1, info.Width >> mip);
-                var pitch = (int)BC3DownloadPitch(width);
-                var rowBytes = (int)BC3Blocks(width) * 16;
+                var rowBytes = (int)DownloadRowBytes(info.Format, width);
+                var pitch = (int)DownloadPitch((uint)rowBytes);
                 var start = pointer + (nint)downloads[mip];
                 for (var row = 0; row < target.Length / rowBytes; row++)
                     new ReadOnlySpan<byte>((void*)(start + row * pitch), rowBytes).CopyTo(target.Slice(row * rowBytes, rowBytes));
@@ -94,7 +118,8 @@ public sealed unsafe partial class RenderingDevice
         }
     }
     private static uint BC3Blocks(uint texels) => (texels + 3) / 4;
-    private static uint BC3DownloadPitch(uint width) => (BC3Blocks(width) * 16 + 255) & ~255u;
+    private static uint DownloadRowBytes(DataFormat format, uint width) => format == DataFormat.D32SFLOAT ? width * 4 : BC3Blocks(width) * 16;
+    private static uint DownloadPitch(uint rowBytes) => (rowBytes + 255) & ~255u;
 
     private void TransferTextureMip(Entry entry, uint layer, int mip, nint transfer, bool upload, nint pass)
     {
@@ -106,11 +131,17 @@ public sealed unsafe partial class RenderingDevice
             {
                 // SDL's D3D12 download realignment copies texel rows. Supply a native footprint directly.
                 buffer.Offset = downloads[mip];
-                buffer.PixelsPerRow = BC3DownloadPitch(region.W) / 16 * 4;
+                buffer.PixelsPerRow = DownloadPitch(DownloadRowBytes(info.Format, region.W)) / 16 * 4;
                 region.W = BC3Blocks(region.W) * 4;
                 region.H = BC3Blocks(region.H) * 4;
             }
             if (upload) SDL.UploadToGPUTexture(pass, buffer, region, false); else SDL.DownloadFromGPUTexture(pass, region, buffer);
+            return;
+        }
+        if (!upload && info.DownloadOffsets is { } depthDownloads)
+        {
+            if (NativeAspectTransfer(Device, 2, _command, in region, transfer, depthDownloads[mip], 0, 0) != 1)
+                throw GPUPhysicsDevice.Failure("record Direct3D 12 depth readback");
             return;
         }
         RequireDepthTransfers(info.Format);
