@@ -43,3 +43,55 @@ jobs:
           printf 'Revision: %s\nsysctl: %s\nOS.GetProcessorName(): %s\n' "$GITHUB_SHA" "$expected" "$actual"
           test "$actual" = "$expected"
           dotnet run --project tests/Electron2D.FastTests -c Release --no-build -- --processor-name-errors
+
+  windows-arm64:
+    runs-on: windows-11-arm
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.302
+          architecture: arm64
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        id: shader_cache
+        with:
+          path: tools/shaders/obj/toolchain/
+          key: shader-tools-windows-11-arm-${{ runner.arch }}-${{ hashFiles('tools/shaders/toolchain.lock.json', 'tools/shaders/build_toolchain.py') }}
+      - uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
+        if: steps.shader_cache.outputs.cache-hit != 'true'
+        with:
+          arch: arm64
+      - if: steps.shader_cache.outputs.cache-hit != 'true'
+        run: python -m pip install cmake==4.1.3 ninja==1.13.0
+      - name: Build the windowless consumer
+        run: dotnet build tests/Electron2D.FastTests -c Release -p:Platform=AnyCPU
+      - name: Compare the public ARM64 result with the registry and exercise source errors
+        shell: pwsh
+        run: |
+          $revision = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $revision -cne $env:GITHUB_SHA) {
+            throw "The checked-out SHA differs from the workflow SHA."
+          }
+          $path = 'HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0'
+          $expected = (Get-ItemPropertyValue -LiteralPath $path -Name ProcessorNameString).Trim()
+          if ([string]::IsNullOrWhiteSpace($expected)) {
+            throw "The system registry CPU name is empty."
+          }
+          $consumer = 'tests/Electron2D.FastTests/bin/Release/net10.0/Electron2D.FastTests.dll'
+          $actual = dotnet $consumer --processor-name-windows-arm64
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+          Write-Output "Revision: $revision"
+          Write-Output 'Consumer process: Windows ARM64'
+          Write-Output "ProcessorNameString: $expected"
+          Write-Output "OS.GetProcessorName(): $actual"
+          if ($actual -isnot [string] -or $actual -cne $expected) {
+            throw "The public CPU name differs from the system registry."
+          }
+          dotnet $consumer --processor-name-windows-errors
+          exit $LASTEXITCODE
