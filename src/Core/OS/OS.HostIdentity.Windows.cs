@@ -46,6 +46,7 @@ public sealed partial class OS
     }
 
     [LibraryImport("advapi32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static unsafe partial int RegGetValueW(
         SafeRegistryHandle key, string subKey, string name, uint flags, uint* type, char* data, ref uint size);
 }
