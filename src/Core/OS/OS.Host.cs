@@ -199,7 +199,8 @@ public sealed partial class OS
     public static int GetProcessorCount() => SDL3.SDL.GetNumLogicalCPUCores();
     /// <summary>Gets the CPU model name when the host exposes one.</summary>
     /// <returns>The platform model string, or an empty string when unavailable.</returns>
-    /// <remarks>First use caches the result, including an empty result. On macOS arm64 the source is
+    /// <remarks>First use caches the result, including an empty result. Native Windows ARM64 reads
+    /// the registry's <c>ProcessorNameString</c> as <c>REG_SZ</c>. Native macOS arm64 reads
     /// <c>machdep.cpu.brand_string</c>. The query can run before the engine starts and opens no window.</remarks>
     public static string GetProcessorName() => Service._processorName.Value;
     /// <summary>Gets the current operating-system locale identifier.</summary>
@@ -370,6 +371,11 @@ public sealed partial class OS
         if (OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
         {
             return ReadAppleProcessorName("machdep.cpu.brand_string");
+        }
+
+        if (OperatingSystem.IsWindows() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
+        {
+            return ReadWindowsProcessorName();
         }
 
         return string.Empty;

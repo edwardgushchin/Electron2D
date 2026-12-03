@@ -1,11 +1,11 @@
 # Host platform queries
 
-Last updated: 2026-11-30
+Last updated: 2026-12-03
 
 <a id="adr-0113"></a>
 ## ADR 0113: Retained host identity and feature queries
 
-Last updated: 2026-11-30
+Last updated: 2026-12-03
 
 - Status: Accepted
 - Scope: OS native memory, platform/CPU/locale/sandbox queries, thread identities/native naming, typed project host tags, renderer feature observations and system trust-anchor exports
@@ -17,7 +17,7 @@ Games need to choose assets and worker settings using the actual host and availa
 
 ### Decision
 
-OS keeps static public operations on its retained service. GetName reports the platform family. GetProcessorCount uses the native logical-core query, including its unknown-zero result; it is host information rather than a worker recommendation. GetProcessorName caches available CPUID brand data, Linux CPU metadata or the macOS arm64 system CPU brand string. GetDistributionName uses the exact Linux os-release NAME field, with platform-family fallback. Linux GetVersion uses the exact VERSION field, falling back to the kernel build description. Optional metadata reads are bounded and cold; immutable results are prepared once. The [version and device identity adapters](../components/host-platform.md#os-version-and-device-model) supply Windows exact version and product/board data, Apple product version and model and Android ROM/build/product data. The existing reference fallbacks apply when the host does not provide branded or device metadata.
+OS keeps static public operations on its retained service. GetName reports the platform family. GetProcessorCount uses the native logical-core query, including its unknown-zero result; it is host information rather than a worker recommendation. GetProcessorName caches available CPUID brand data, Linux CPU metadata, the [Windows ARM64 registry CPU name](../components/host-platform.md#windows-arm64-processor-name) or the macOS arm64 system CPU brand string. GetDistributionName uses the exact Linux os-release NAME field, with platform-family fallback. Linux GetVersion uses the exact VERSION field, falling back to the kernel build description. Optional metadata reads are bounded and cold; immutable results are prepared once. The [version and device identity adapters](../components/host-platform.md#os-version-and-device-model) supply Windows exact version and product/board data, Apple product version and model and Android ROM/build/product data. The existing reference fallbacks apply when the host does not provide branded or device metadata.
 
 Linux/FreeBSD locale queries read live LANG and strip the encoding suffix, using en only when absent. Other profiles use the native preferred locale API, serialized with environment edits and freed after reading its pointer array. GetLocaleLanguage returns the language component, including three-letter languages and nonstandard system values. Neither query assigns TranslationServer.Culture; ADR0007 retains its managed application-culture startup policy. IsDebugBuild observes the engine assembly's build, independently of debugger attachment. On Linux, IsSandboxed checks Flatpak/container markers and the complete three-variable Snap environment. On Windows, it reads TokenIsAppContainer from the primary token of the current process, closes the token after each query, and propagates native errors as Win32Exception. The sandbox query works independently of display initialization. Profiles without an adapter throw PlatformNotSupportedException.
 

@@ -16,6 +16,18 @@ if (args is ["--processor-name-errors"])
     return;
 }
 
+if (args is ["--processor-name-windows-arm64"])
+{
+    ProcessorNameChecks.PrintWindowsARM64Name();
+    return;
+}
+
+if (args is ["--processor-name-windows-errors"] && OperatingSystem.IsWindows())
+{
+    ProcessorNameChecks.CheckWindowsSourceErrors();
+    return;
+}
+
 if (args.Contains("--engine-metadata")) { EngineMetadataChecks.Run(); return; }
 if (args.Contains("--webrtc")) { WebRTCTests.Run(); return; }
 if (args.Contains("--webrtc-close-error")) { WebRTCTests.CloseError(); return; }

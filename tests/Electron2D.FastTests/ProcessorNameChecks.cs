@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using Electron2D;
+using Microsoft.Win32;
 
 internal static class ProcessorNameChecks
 {
@@ -36,6 +38,49 @@ internal static class ProcessorNameChecks
         }
 
         Console.WriteLine("Apple CPU source error checks passed.");
+    }
+
+    internal static void PrintWindowsARM64Name()
+    {
+        Require(OperatingSystem.IsWindows() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64,
+            $"This check requires a native Windows ARM64 process. Actual process: {RuntimeInformation.ProcessArchitecture}.");
+        PrintPublicName();
+    }
+
+    [SupportedOSPlatform("windows")]
+    internal static void CheckWindowsSourceErrors()
+    {
+        const string valueName = "ProcessorNameString";
+        var root = Registry.CurrentUser;
+        var path = $@"Software\Electron2D CPU test {Guid.NewGuid():N}";
+        using var handle = root.Handle;
+        Require(OS.ReadWindowsProcessorName(handle, path) == "", "A missing key returned a CPU name.");
+        try
+        {
+            using var key = root.CreateSubKey(path);
+            Require(OS.ReadWindowsProcessorName(handle, path) == "", "A missing value returned a CPU name.");
+
+            key.SetValue(valueName, 42, RegistryValueKind.DWord);
+            Require(OS.ReadWindowsProcessorName(handle, path) == "", "REG_DWORD was accepted.");
+
+            key.SetValue(valueName, "Plausible CPU name", RegistryValueKind.ExpandString);
+            Require(OS.ReadWindowsProcessorName(handle, path) == "", "REG_EXPAND_SZ was accepted.");
+
+            key.SetValue(valueName, new string('A', 256), RegistryValueKind.String);
+            Require(OS.ReadWindowsProcessorName(handle, path) == "", "An oversized REG_SZ was accepted.");
+
+            key.SetValue(valueName, "", RegistryValueKind.String);
+            Require(OS.ReadWindowsProcessorName(handle, path) == "", "An empty REG_SZ returned a CPU name.");
+
+            key.SetValue(valueName, "  Fixture CPU  ", RegistryValueKind.String);
+            Require(OS.ReadWindowsProcessorName(handle, path) == "Fixture CPU", "A valid REG_SZ failed after invalid values.");
+        }
+        finally
+        {
+            root.DeleteSubKey(path, throwOnMissingSubKey: false);
+        }
+
+        Console.WriteLine("Windows CPU registry source checks passed.");
     }
 
     private static void CheckInvalid(ReadOnlySpan<byte> bytes, string message)

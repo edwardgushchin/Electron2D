@@ -1,6 +1,6 @@
 # Host identity and runtime features
 
-Last updated: 2026-11-30
+Last updated: 2026-12-03
 
 ## Scope and ownership
 
@@ -8,13 +8,19 @@ Last updated: 2026-11-30
 
 ## Runtime flow
 
-GetName reports Windows/Linux/macOS/Android/iOS/tvOS/Web. Logical CPU count comes from the platform; it can differ from process scheduling capacity. GetProcessorName caches CPUID brand data, Linux CPU metadata or the Apple system name in a native macOS arm64 process. Distribution/version queries parse bounded optional Linux metadata with exact keys; empty values retain fallback behavior. GetVersion falls back to the kernel build text on Linux. Missing optional input does not imply a fabricated hardware model.
+GetName reports Windows/Linux/macOS/Android/iOS/tvOS/Web. Logical CPU count comes from the platform; it can differ from process scheduling capacity. GetProcessorName caches CPUID brand data, Linux CPU metadata, the Windows ARM64 registry name or the Apple system name in a native macOS arm64 process. Distribution/version queries parse bounded optional Linux metadata with exact keys; empty values retain fallback behavior. GetVersion falls back to the kernel build text on Linux. Missing optional input does not imply a fabricated hardware model.
 
 GetLocale reads current LANG on Linux/FreeBSD, strips the encoding suffix and uses en when the variable is absent. Other hosts use the native preferred locale pointer array, which is freed deterministically. GetLocaleLanguage returns the first language component. These cold queries leave application Culture/catalogs unchanged. Linux sandbox checks use Flatpak/container markers and all of SNAP/SNAP_NAME/SNAP_REVISION; one or two unrelated variables are insufficient. Windows reads the AppContainer flag from the primary process token on each call, releasing the token on both success and failure. Win32Exception preserves the native error code when opening or querying it fails. These sandbox queries run before DisplayServer initialization. Profiles without an adapter throw PlatformNotSupportedException.
 
 Host/build/architecture tags are shared with typed settings, including pc/mobile, x86/arm families, pointer bitness, single precision, template configuration and thread profile. Query matching follows the existing case-insensitive typed feature policy. Custom tags are live and runtime-managed; saving settings persists their typed override values, not an implicit activation. OS.HasFeature adds live movie, system-font and renderer observations. Project default overrides use host/custom tags; explicit supplied feature lists preserve their own selection context.
 
 GPU renderer startup captures complete s3tc/rgtc/bptc family support for ordinary native uploads. Compatibility reports no such native upload family and uses existing decoded image input. OS.HasFeature returns false for renderer tags before startup/after shutdown. RenderingServer.HasOSFeature requires an active service, reads immutable data on any thread and returns false for unknown names. A capability query never opens a renderer. Optional system-font discovery can initialize its existing provider on first use.
+
+## Windows ARM64 processor name
+
+A native ARM64 process reads `ProcessorNameString` from `HKLM\HARDWARE\DESCRIPTION\System\CentralProcessor\0`. The reader accepts a bounded `REG_SZ` and trims surrounding whitespace. A missing, unreadable or incorrectly typed value yields a cached empty string. Windows x86/x64 processes query CPUID when available.
+
+The [Host processor name workflow](../../.github/workflows/host-processor-name.yml) uses `windows-11-arm` to assert the consumer process architecture, compare the cached public result with a separate PowerShell registry read and record the checked-out commit. The error profile checks a missing key or value, wrong types and oversized or empty values in a temporary user key, then reads a valid string from that key.
 
 ## Apple Silicon processor name
 
