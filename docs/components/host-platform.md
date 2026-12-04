@@ -44,10 +44,10 @@ HostPlatform.Consumer identity compares Windows results with runtime version, in
 
 ## Installation and profile identity
 
-On Linux and Windows, `OS.GetUniqueID()` returns an Electron2D-keyed digest
+On Linux, Windows and Android, `OS.GetUniqueID()` returns an Electron2D-keyed digest
 without SDL or a window. Independent processes receive the same digest while
 the underlying identifier stays the same. On hosts without an adapter,
-including Android, the query throws `PlatformNotSupportedException`.
+the query throws `PlatformNotSupportedException`.
 See [ADR 0113](../decisions/host-platform.md#installation-identity) for derivation and use boundaries.
 
 ### Linux installation identity
@@ -90,6 +90,33 @@ dotnet build tests/HostPlatform.Consumer/HostPlatform.Consumer.csproj -c Release
 python -B tests/HostPlatform.Consumer/test_windows_profile_id.py dotnet tests/HostPlatform.Consumer/bin/Release/net10.0/win-x64/HostPlatform.Consumer.dll
 dotnet run --project tests/Electron2D.Tests/Electron2D.Tests.csproj -c Release -p:Electron2DComputePython=python -p:Electron2DDevicePython=python -- --windows-profile-id
 ```
+
+### Android app identity
+
+Each call reads `Settings.Secure.ANDROID_ID` from the application context without
+an Activity or additional permissions. On API 23–25, different apps of one user
+on the same device can receive the same result. On API 26 and later, the source
+is scoped to the app-signing key, user and device. Changes to the system source,
+such as after a factory reset, can change the digest. An unavailable or invalid
+setting returns an empty string. [Android SDK reference](https://developer.android.com/reference/android/provider/Settings.Secure#ANDROID_ID)
+
+Build the signed [host platform consumer](../../tests/HostPlatform.Android/HostPlatform.Android.csproj)
+with .NET 10, the Android workload and JDK 21. The check uses two fresh
+processes, verifies the digest in the app and prints only the outcome. The
+consumer disables the Android SDK's SDL preload and checks that SDL stays
+unloaded throughout the query. Use
+`--legacy-fixtures` on a disposable API 23–25 emulator to check missing and
+malformed settings, corrected input and restoration.
+
+```sh
+dotnet build tests/HostPlatform.Android/HostPlatform.Android.csproj -c Release -r android-x64 --artifacts-path bin/android-id-qa
+python3 -B tests/HostPlatform.Android/test_unique_id.py bin/android-id-qa/bin/HostPlatform.Android/release_android-x64/org.electron2d.hostplatform-Signed.apk SERIAL
+```
+
+The signed Release probe passed on Android x86-64 emulators at API 25 and 36.
+Both profiles passed the fresh-process comparison. API 25 also passed the
+missing, malformed and restored setting cases. Desktop regression checks
+passed on Windows x64 and Arch Linux x64 under WSL2.
 
 ## Host entropy
 

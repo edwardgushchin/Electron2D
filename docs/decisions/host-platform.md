@@ -39,6 +39,18 @@ from `GetCurrentHwProfileW`, then decodes the hexadecimal pairs left to right
 after removing braces and hyphens. The byte order follows the text, so
 `{00112233-4455-6677-8899-AABBCCDDEEFF}` starts with bytes `00 11 22 33`.
 
+On Android API 23 and later, the query reads `Settings.Secure.ANDROID_ID` via the
+application context on each call. It accepts one to sixteen ASCII hexadecimal
+digits in either case, pads with leading zeroes to sixteen digits, and decodes
+eight bytes in text order (most significant byte first). It returns lowercase
+hexadecimal HMAC-SHA256 using the separate fixed key
+`Electron2D.OS.GetUniqueID.Android`. A missing application resolver, an
+unavailable setting or a runtime failure during the read yields an empty
+string, as does input outside the accepted format. Only the derived value can
+leave the adapter. Reading the setting requires no additional permissions.
+API 23–25 scope the setting to the user and device, so apps can share the same
+result. API 26 and later scope it to the app-signing key, user and device.
+
 Independent processes receive the same result while the source is unchanged.
 Reinstallation or a Windows profile change can change the result. Use it for local
 distinction only. It provides no device authentication. A failed read or invalid

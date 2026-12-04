@@ -338,7 +338,7 @@ Sources: [OS.Host.cs](../../src/Core/OS/OS.Host.cs), [OS.HostIdentity.cs](../../
 | `public static string GetModelName()` | Native device model or GenericDevice. |
 | `public static int GetProcessorCount()` | Native logical CPU count; zero means unknown. |
 | `public static string GetProcessorName()` | Cached CPU model from CPUID, Linux CPU metadata, the Windows ARM64 registry or macOS arm64 sysctl. |
-| `public static string GetUniqueID()` | Derived Linux installation or Windows hardware profile identifier. Stable across processes while the source stays the same. Reinstalling or switching Windows profiles can change it. Returns an empty string for an unavailable or invalid source. Hosts without an adapter throw `PlatformNotSupportedException`. See [installation and profile identity](../components/host-platform.md#installation-and-profile-identity). |
+| `public static string GetUniqueID()` | Derived identifier for Linux, Windows and Android. Stable across processes while the source stays the same. On Android API 23–25, apps of one user on the same device can share the result. On API 26 and later, the source is scoped to the app-signing key, user and device. An unavailable or invalid source yields an empty string. Hosts without an adapter throw `PlatformNotSupportedException`. See [installation and profile identity](../components/host-platform.md#installation-and-profile-identity). |
 | `public static string GetLocale()` | Live host locale, independent of application Culture. |
 | `public static string GetLocaleLanguage()` | Language component, retaining nonstandard system values. |
 | `public static bool IsDebugBuild()` | Engine assembly's Debug configuration. |

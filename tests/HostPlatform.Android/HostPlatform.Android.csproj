@@ -12,5 +12,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../Electron2D.csproj" SetTargetFramework="TargetFramework=net10.0-android" />
+    <!-- Host queries must work before Android for .NET preloads the transitive SDL library. -->
+    <AndroidNativeLibraryNoJniPreload Include="libSDL3.so" />
   </ItemGroup>
 </Project>

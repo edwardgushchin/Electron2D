@@ -70,17 +70,21 @@ public sealed partial class OS
     /// or GenericDevice when a model is unavailable.</returns>
     /// <remarks>Prepared once, independently of engine startup.</remarks>
     public static string GetModelName() => Service._deviceModel.Value;
-    /// <summary>Gets an Electron2D-specific identifier for the current Linux installation or Windows hardware profile.</summary>
+    /// <summary>Gets an Electron2D-specific identifier from the Linux installation, Windows hardware profile, or Android app context.</summary>
     /// <returns>A derived identifier, or an empty string when the platform source is unavailable or invalid.</returns>
-    /// <remarks>The result is stable across processes while the Linux machine ID or Windows profile GUID is unchanged.
-    /// It can change after reinstalling or switching Windows profiles and provides no device authentication.
-    /// The query reads system metadata without starting SDL or opening a window.</remarks>
+    /// <remarks>The result is stable across processes while the system source is unchanged.
+    /// Android API 23–25 can return the same value for different apps of one user on the same device.
+    /// Android API 26 and later scope the source to the signing key, user, and device.
+    /// The query needs no additional Android permissions, runs without SDL or a window, and provides no device authentication.</remarks>
     /// <exception cref="PlatformNotSupportedException">The host has no installation identity adapter.</exception>
     public static string GetUniqueID() => Service.GetUniqueIDCore();
 
     private string GetUniqueIDCore()
     {
         ThrowIfDisposed();
+#if ANDROID
+        return ReadAndroidID();
+#else
         if (OperatingSystem.IsWindows())
         {
             return ReadWindowsProfileID();
@@ -128,7 +132,42 @@ public sealed partial class OS
         }
 
         return string.Empty;
+#endif
     }
+
+#if ANDROID
+    private static string ReadAndroidID()
+    {
+        string? source;
+        try
+        {
+            var resolver = Android.App.Application.Context?.ContentResolver;
+            if (resolver is null)
+            {
+                return string.Empty;
+            }
+
+            source = Android.Provider.Settings.Secure.GetString(resolver, Android.Provider.Settings.Secure.AndroidId);
+        }
+        catch (Java.Lang.RuntimeException)
+        {
+            return string.Empty;
+        }
+
+        if (source is null || source.Length is 0 or > 16 ||
+            source.AsSpan().IndexOfAnyExcept("0123456789abcdefABCDEF") >= 0)
+        {
+            return string.Empty;
+        }
+
+        Span<char> hex = stackalloc char[16];
+        hex.Fill('0');
+        source.AsSpan().CopyTo(hex[^source.Length..]);
+        Span<byte> bytes = stackalloc byte[8];
+        Convert.FromHexString(hex, bytes, out _, out _);
+        return DeriveUniqueID(bytes, "Electron2D.OS.GetUniqueID.Android"u8);
+    }
+#endif
 
     private static unsafe string ReadWindowsProfileID()
     {
@@ -179,7 +218,10 @@ public sealed partial class OS
 
     // Keep the application key fixed so existing installations retain their derived ID.
     private static string DeriveUniqueID(ReadOnlySpan<byte> bytes) =>
-        Convert.ToHexStringLower(HMACSHA256.HashData("Electron2D.OS.GetUniqueID"u8, bytes));
+        DeriveUniqueID(bytes, "Electron2D.OS.GetUniqueID"u8);
+
+    private static string DeriveUniqueID(ReadOnlySpan<byte> bytes, ReadOnlySpan<byte> key) =>
+        Convert.ToHexStringLower(HMACSHA256.HashData(key, bytes));
 
     [StructLayout(LayoutKind.Sequential)]
     private unsafe struct HardwareProfile
