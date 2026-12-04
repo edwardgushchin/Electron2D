@@ -31,9 +31,10 @@ internal static class SystemDirectoryChecks
         foreach (var (role, androidType) in roles)
         {
 #pragma warning disable CS0618, CA1422
-            using var shared = androidType is null
-                ? AndroidEnvironment.ExternalStorageDirectory
+            using var publicDirectory = androidType is null
+                ? null
                 : AndroidEnvironment.GetExternalStoragePublicDirectory(androidType);
+            var shared = androidType is null ? AndroidEnvironment.ExternalStorageDirectory : publicDirectory;
 #pragma warning restore CS0618, CA1422
             if (shared is null)
             {

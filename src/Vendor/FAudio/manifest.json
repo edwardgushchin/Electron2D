@@ -1,10 +1,10 @@
 {
   "repository": "https://github.com/FNA-XNA/FAudio",
-  "tag": "26.11",
-  "commit": "0c423758079863fc3044ba26dd00fc89c41f469e",
-  "archiveSha256": "8fcd197678ad1ab5c95f0901c3770d8d76c1d8b1da819f6873db599807ad7d03",
+  "tag": "26.12",
+  "commit": "fc207d37223bc93d8e00e0db6f679b289d08e8e3",
+  "archiveSha256": "34686965d6bcf0199c96bff25a17b00513bb032d6340aaf9b81d74f12e4f14dc",
   "managedSource": "Managed/FAudio.cs",
-  "managedUpstreamSha256": "046a58701269fb8607603879b6f43bee8d651ba640c6847af1339b8e2858cfe9",
+  "managedUpstreamSha256": "50e1b53845798f5421dce51359794095ed87edcaaabb6fef49232cf43a6ae1f8",
   "patches": [
     "Internal top-level binding in the Electron2D.FAudioBindings namespace; preserve nested upstream API inside the backend boundary.",
     "Disable nullable and missing-XML diagnostics for the preserved upstream binding.",
@@ -15,8 +15,16 @@
     "BUILD_SDL3": true,
     "XNASONG": false,
     "BUILD_TESTS": false,
-    "BUILD_UTILS": false
+    "BUILD_UTILS": false,
+    "BUILD_SSE3": false
   },
-  "archiveUrl": "https://codeload.github.com/FNA-XNA/FAudio/tar.gz/refs/tags/26.11",
-  "managedUpstreamPath": "csharp/FAudio.cs"
+  "archiveUrl": "https://codeload.github.com/FNA-XNA/FAudio/tar.gz/refs/tags/26.12",
+  "managedUpstreamPath": "csharp/FAudio.cs",
+  "importedSourceSha256": {
+    "CMakeLists.txt": "d3ddbaa219fd25a82b2866c80b5b85a809885a11908f6127137f75b1a51dd5e5",
+    "Managed/FAudio.cs": "3c9eda401bd2c94cce7b6cb9a06ec9c9da8fde7969cf2eac814f95edc11c2393",
+    "include/FAudio.h": "cfea5e4def293944e1909915d5e833eec9244d9f54bd8bc000f1a2119e647dd2",
+    "src/FACT_internal.c": "de820260fd338e61c550f341f5964d11e12ca6ca144c234ccb6ad58a491ea4ee",
+    "src/FAudio_internal.c": "b9cf579273c28ab94ab1b21e307bff0ee574075ea4d01a73cc89f4177145983a"
+  }
 }

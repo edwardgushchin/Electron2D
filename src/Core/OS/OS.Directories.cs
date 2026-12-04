@@ -115,12 +115,17 @@ public sealed partial class OS
 
         // These APIs still identify shared paths under scoped storage.
 #pragma warning disable CS0618, CA1422
-        using var directory = sharedStorage
-            ? role is null
-                ? Android.OS.Environment.ExternalStorageDirectory
-                : Android.OS.Environment.GetExternalStoragePublicDirectory(role)
-            : Android.App.Application.Context.GetExternalFilesDir(role);
+        if (sharedStorage)
+        {
+            // Android returns the shared root as a cached Java object.
+            if (role is null)
+                return RequireDirectory(Android.OS.Environment.ExternalStorageDirectory?.AbsolutePath);
+
+            using var publicDirectory = Android.OS.Environment.GetExternalStoragePublicDirectory(role);
+            return RequireDirectory(publicDirectory?.AbsolutePath);
+        }
 #pragma warning restore CS0618, CA1422
+        using var directory = Android.App.Application.Context.GetExternalFilesDir(role);
         return RequireDirectory(directory?.AbsolutePath);
     }
 #endif

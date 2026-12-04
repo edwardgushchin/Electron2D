@@ -77,7 +77,7 @@ This inventory is based on the self-contained `linux-x64` CharacterMovement publ
 | --- | --- |
 | `CharacterMovement`, `createdump`, `libSystem.*.so`, `libclrgc.so`, `libclrgcexp.so`, `libclrjit.so`, `libcoreclr.so`, `libcoreclrtraceptprovider.so`, `libhostfxr.so`, `libhostpolicy.so`, `libmscordaccore.so`, `libmscordbi.so` | .NET runtime 10.0.1: [MIT](dotnet-10.0.1-LICENSE.txt) and [runtime third-party notices](dotnet-10.0.1-ThirdPartyNotices.txt). An application has its own executable name in place of `CharacterMovement`. |
 | `libElectron2DENet.so` | Unchanged ENet1.3.18 and FastLZ0.5.0: [ENet MIT](ENet-LICENSE.txt), [FastLZ MIT](FastLZ-LICENSE.txt); engine C socket/codec bridge: [MIT](Electron2D-LICENSE.txt). Host zlib/Zstandard libraries are not delivered. |
-| `libFAudio.so.0` | FAudio 26.11, source `0c423758079863fc3044ba26dd00fc89c41f469e`: [zlib](FAudio-LICENSE.txt). Built with SDL3 and XNASONG disabled; no stb_vorbis/QOA C decoder is compiled into this native library. |
+| `libFAudio.so.0` | FAudio 26.12, source `fc207d37223bc93d8e00e0db6f679b289d08e8e3`: [zlib](FAudio-LICENSE.txt). Built with SDL3 and XNASONG disabled; no stb_vorbis/QOA C decoder is compiled into this native library. |
 | `libSDL3.so*` | SDL 3.4.18: [zlib](SDL-LICENSE.txt). |
 | `libElectron2DFreeType.so` | Private FreeType 2.15.0 under the [FreeType License](FreeType-2.15.0-FTL.txt), with the exact static zlib/libpng/Brotli/HarfBuzz source and license closure listed above. |
 | `libHarfBuzzSharp.so` | Source-built HarfBuzz 15.2.0, the same source pin as the private FreeType auto-hinter: [upstream license](HarfBuzz-15.2.0-LICENSE.txt). The filename retains its existing private loader identity; no HarfBuzzSharp package is required. |

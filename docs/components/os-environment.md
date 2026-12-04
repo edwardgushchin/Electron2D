@@ -29,7 +29,7 @@ Paths may be absent, redirected, read-only or sandbox-restricted. The applicatio
 
 On Android API 23 and later, the storage selector applies to primary external storage. The seven typed roles DCIM, Documents, Downloads, Movies, Music, Pictures and Ringtones use the matching Android directory constants. Desktop and unknown enum values select the root of the chosen area.
 
-- With `sharedStorage: true`, `Environment.getExternalStoragePublicDirectory` resolves a typed role and `Environment.getExternalStorageDirectory` resolves the root. Android deprecated these path APIs in API 29. The returned path may still be usable for identification under scoped storage.
+- With `sharedStorage: true`, `Environment.getExternalStoragePublicDirectory` resolves a typed role and `Environment.getExternalStorageDirectory` resolves the root. Electron2D reads the root path from the cached Java object while leaving its lifetime to Android. Android deprecated these path APIs in API 29. The returned path may still be usable for identification under scoped storage.
 - With `sharedStorage: false`, `Context.getExternalFilesDir` resolves the corresponding app-specific path and may create the directory. If a native lookup yields no path, Electron2D raises `IOException`.
 - The lookup requests no permissions and opens no permission dialog. Scoped storage on Android 10 and later and the app's existing permissions govern later access to shared paths. An app can use `FileAccess` with its own external directory when storage is writable.
 
