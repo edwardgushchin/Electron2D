@@ -1,23 +1,23 @@
 [
   {
     "name": "glslang",
-    "commit": "e1b562a8bed273a02f30b59b66a5d499793cede5",
-    "url": "https://codeload.github.com/KhronosGroup/glslang/tar.gz/e1b562a8bed273a02f30b59b66a5d499793cede5",
-    "sha256": "907174a24713c6202c146f164bf81783f1fbc79c8cb821a30f18f159eb980312",
+    "commit": "d1af4663be4afac702c852479b233a93272165b9",
+    "url": "https://codeload.github.com/KhronosGroup/glslang/tar.gz/d1af4663be4afac702c852479b233a93272165b9",
+    "sha256": "74806a9792383a064bff66be49fa205aaef241a13b4fb517ccb3a41b0a089413",
     "directory": "."
   },
   {
     "name": "SPIRV-Tools",
-    "commit": "ef96ed763b43b59b33b31b362f09a02b729fa1c9",
-    "url": "https://codeload.github.com/KhronosGroup/SPIRV-Tools/tar.gz/ef96ed763b43b59b33b31b362f09a02b729fa1c9",
-    "sha256": "82c62146083fd558735a3171cf97cfc47903ca7d368482e87f94bd44883c0f00",
+    "commit": "bae21b0eccf2959ae63addd37723403a30eb1070",
+    "url": "https://codeload.github.com/KhronosGroup/SPIRV-Tools/tar.gz/bae21b0eccf2959ae63addd37723403a30eb1070",
+    "sha256": "a8dc95612d2d8f75b3b5a71030043f3bfb72e5038c446d6ca49a997b50482521",
     "directory": "External/spirv-tools"
   },
   {
     "name": "SPIRV-Headers",
-    "commit": "496543121ce6419f23d6fa5d7194ba66c36212d2",
-    "url": "https://codeload.github.com/KhronosGroup/SPIRV-Headers/tar.gz/496543121ce6419f23d6fa5d7194ba66c36212d2",
-    "sha256": "a9bb9c48713245eacf97cc539b6f1d45405a92d8813f8b82e635f0a085ee9898",
+    "commit": "fb1379425b16e58dcbdda7be0f8604a7f5cdce78",
+    "url": "https://codeload.github.com/KhronosGroup/SPIRV-Headers/tar.gz/fb1379425b16e58dcbdda7be0f8604a7f5cdce78",
+    "sha256": "392a1bdee677e72186fa1bebca50231bc66a3c266ea3288a8aec5f2ff61e0074",
     "directory": "External/spirv-tools/external/spirv-headers"
   }
 ]

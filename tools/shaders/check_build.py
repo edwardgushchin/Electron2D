@@ -81,7 +81,8 @@ Console.WriteLine("Public shader consumer passed");
     assert len(artifacts) == 4
     previous = {path.name: (path.read_bytes(), path.stat().st_mtime_ns) for path in artifacts}
     diagnostic = run('build', '--no-restore')
-    assert diagnostic.count('Unchanged ') == 4, diagnostic
+    # MSBuild compiles to fresh staging files before comparing the final outputs.
+    assert sum(line.lstrip().startswith('Imported ') for line in diagnostic.splitlines()) == 4, diagnostic
     assert previous == {path.name: (path.read_bytes(), path.stat().st_mtime_ns) for path in artifacts}
     assert not (directory / 'INJECTED').exists(), 'Build arguments were interpreted by a shell'
     print('Build: both languages, external bytecode, quoted paths, stable unchanged output.', flush=True)

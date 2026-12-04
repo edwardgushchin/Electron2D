@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix='e2d-line-endings-') as temporary:
         # A damaged downloaded archive must still fail before extraction/build.
         work = root / f'obj/toolchain-build/{build_toolchain.host}'
         work.mkdir(parents=True, exist_ok=True)
-        (work / 'fixture.tar.gz').write_bytes(b'corrupt')
+        (work / 'fixture-invalid.tar.gz').write_bytes(b'corrupt')
         try:
             build_toolchain.build_sources(b'[{"name":"fixture","sha256":"invalid"}]', output)
             raise AssertionError('Corrupt archive accepted')

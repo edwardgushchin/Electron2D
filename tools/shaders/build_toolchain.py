@@ -78,12 +78,13 @@ def build_sources(lock, output):
     work = root / f'obj/toolchain-build/{host}'
     work.mkdir(parents=True, exist_ok=True)
     source = work / 'source'
+    build_directory = work / 'build'
     stamp = work / 'sources.json'
     if not stamp.exists() or stamp.read_bytes().replace(b'\r\n', b'\n') != lock or not (source / 'CMakeLists.txt').exists():
         with tempfile.TemporaryDirectory(dir=work) as temporary:
             staging = Path(temporary)
             for entry in sources:
-                archive = work / (entry['name'] + '.tar.gz')
+                archive = work / f"{entry['name']}-{entry['sha256']}.tar.gz"
                 if not archive.exists():
                     with urllib.request.urlopen(entry['url'], timeout=60) as response:
                         data = response.read()
@@ -102,11 +103,14 @@ def build_sources(lock, output):
                     shutil.rmtree(destination)
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(extracted, destination)
+            # An archive can contain older mtimes than the previous build's objects.
+            if build_directory.exists():
+                shutil.rmtree(build_directory)
             if source.exists():
                 shutil.rmtree(source)
             shutil.move(staging / 'source', source)
             stamp.write_bytes(lock)
-    subprocess.run(['cmake', '-S', str(source), '-B', str(work / 'build'), '-G', 'Ninja',
+    subprocess.run(['cmake', '-S', str(source), '-B', str(build_directory), '-G', 'Ninja',
                     '-DCMAKE_BUILD_TYPE=Release', '-DBUILD_SHARED_LIBS=OFF', '-DGLSLANG_TESTS=OFF',
                     '-DSPIRV_SKIP_TESTS=ON', '-DENABLE_HLSL=ON', '-DENABLE_OPT=ON',
                     '-DCMAKE_EXE_LINKER_FLAGS='], check=True)
@@ -114,15 +118,15 @@ def build_sources(lock, output):
         entry['commit'] for entry in sources if entry['name'] == 'SPIRV-Tools'))
     # Archive builds must report the upstream revision, not an enclosing engine Git checkout.
     subprocess.run([sys.executable, str(source / 'External/spirv-tools/utils/update_build_version.py'),
-                    str(source / 'External/spirv-tools/CHANGES'), str(work / 'build/External/spirv-tools/build-version.inc')],
+                    str(source / 'External/spirv-tools/CHANGES'), str(build_directory / 'External/spirv-tools/build-version.inc')],
                    env=build_environment, check=True)
-    subprocess.run(['cmake', '--build', str(work / 'build'), '--parallel', str(min(4, os.cpu_count() or 1)),
+    subprocess.run(['cmake', '--build', str(build_directory), '--parallel', str(min(4, os.cpu_count() or 1)),
                     '--target', 'glslang-standalone', 'spirv-val', 'spirv-dis'], env=build_environment, check=True)
     (output / 'bin').mkdir(parents=True, exist_ok=True)
     for name, built in [('glslangValidator', 'StandAlone/glslang'),
                         ('spirv-val', 'External/spirv-tools/tools/spirv-val'),
                         ('spirv-dis', 'External/spirv-tools/tools/spirv-dis')]:
-        shutil.copy2(work / 'build' / (built + suffix), output / 'bin' / (name + suffix))
+        shutil.copy2(build_directory / (built + suffix), output / 'bin' / (name + suffix))
     for entry in sources:
         license_directory = output / 'licence'
         license_directory.mkdir(parents=True, exist_ok=True)
