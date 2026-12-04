@@ -35,7 +35,7 @@ The editor bundles IBM Plex Sans Regular 3.005 (weight 400) for its startup capt
 
 ## Shader import and build tools
 
-The separate Linux x64 `ShaderImport` tool packages **glslang 16.6.0** and its upstream `known_good.json` revisions of **SPIRV-Tools** (`spirv-val`) and **SPIRV-Headers**. Revisions and archive hashes are pinned in [toolchain.lock.json](../tools/shaders/toolchain.lock.json). HLSL import uses DXC from the SDL_shadercross native package. These compilers and validators run during import/build. See the [importer README](../tools/shaders/README.md) and [ADR 0028](decisions/rendering.md#adr-0028).
+The separate Linux x64 `ShaderImport` tool packages **glslang 16.7.0** and its upstream `known_good.json` revisions of **SPIRV-Tools** (`spirv-val`) and **SPIRV-Headers**. Revisions and archive hashes are pinned in [toolchain.lock.json](../tools/shaders/toolchain.lock.json). HLSL import uses DXC from the SDL_shadercross native package. These compilers and validators run during import/build. See the [importer README](../tools/shaders/README.md) and [ADR 0028](decisions/rendering.md#adr-0028).
 
 ## Private native producers and update audit
 

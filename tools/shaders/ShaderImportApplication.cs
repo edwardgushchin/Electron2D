@@ -55,7 +55,7 @@ public static class ShaderImportApplication
         {
             Dictionary<(int Buffer, string Name), (int BooleanWidth, int ArrayLength)>? sourceTypes = null;
             string? hlslSource = null;
-            await RequireVersion("spirv-val", "SPIRV-Tools v2026.4");
+            await RequireVersion("spirv-val", "SPIRV-Tools v2026.5");
             var extension = IOPath.GetExtension(input).ToLowerInvariant();
             using var builtIns = extension is ".hlsl" or ".glsl" ? new BuiltInIncludeFiles() : null;
             switch (extension)
@@ -70,7 +70,7 @@ public static class ShaderImportApplication
                     File.WriteAllBytes(temporary, code);
                     break;
                 case ".glsl":
-                    await RequireVersion("glslangValidator", "Glslang Version: 11:16.6.0");
+                    await RequireVersion("glslangValidator", "Glslang Version: 11:16.7.0");
                     Console.Write(await Execute("glslangValidator", "-V", "--target-env", "vulkan1.0", "-S",
                         args[1] == "compute" ? "comp" : args[1] == "fragment" ? "frag" : "vert", "-I" + includeRoot, "-I" + builtIns!.DirectoryPath, "-e", "main", "-o", temporary, input));
                     if (deviceImport && HasByteTypes(File.ReadAllBytes(temporary)))
