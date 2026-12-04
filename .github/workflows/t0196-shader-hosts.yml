@@ -1,0 +1,114 @@
+name: T-0196 shader host qualification
+on:
+  push:
+    branches: [qa/t-0196-shader-hosts]
+permissions:
+  contents: read
+jobs:
+  shader-host:
+    name: ${{ matrix.host }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-26-intel, host: osx-x64}
+          - {runner: macos-26, host: osx-arm64}
+          - {runner: ubuntu-26.04-arm, host: linux-arm64}
+          - {runner: windows-11-arm, host: win-arm64}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/shaders
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c
+        if: runner.os == 'Windows'
+        with:
+          arch: arm64
+      - run: python -m pip install cmake==4.1.3 ninja==1.13.0
+      - name: Clean bootstrap and repeat
+        shell: python
+        env:
+          EXPECTED_HOST: ${{ matrix.host }}
+        run: |
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import platform
+          import subprocess
+          import sys
+
+          base = Path("tools/shaders")
+          script = base / "build_toolchain.py"
+          lock = base / "toolchain.lock.json"
+          host = os.environ["EXPECTED_HOST"]
+          output = base / "obj/toolchain" / host
+          build = base / "obj/toolchain-build" / host
+          assert not (base / "obj").exists()
+
+          def digest(path):
+              return hashlib.sha256(path.read_bytes()).hexdigest()
+
+          def command(*args):
+              return subprocess.check_output(args, text=True).strip()
+
+          report = {
+              "revision": command("git", "rev-parse", "HEAD"),
+              "run_id": os.environ["GITHUB_RUN_ID"],
+              "host": host,
+              "machine": platform.machine(),
+              "platform": platform.platform(),
+              "python": platform.python_version(),
+              "cmake": command("cmake", "--version").splitlines()[0],
+              "ninja": command("ninja", "--version"),
+              "source_sha256": {p.as_posix(): digest(p) for p in (script, lock)},
+          }
+          assert report["source_sha256"] == {
+              "tools/shaders/build_toolchain.py": "a4559f833b5e5e966372ace5a09619951e3ad041536c6fa676c08abf3289c343",
+              "tools/shaders/toolchain.lock.json": "10e349f4882284a6d52ef055d8c6001e6699724a4102b185b2cc081fc516ed08",
+          }
+          argv = [sys.executable, "-B", str(script)]
+          print(f"Clean: {argv}", flush=True)
+          subprocess.run(argv, check=True)
+          assert (build / "sources.json").read_bytes() == lock.read_bytes()
+          assert (output / "toolchain.lock.json").read_bytes() == lock.read_bytes()
+          suffix = ".exe" if os.name == "nt" else ""
+          names = ("glslangValidator", "spirv-val", "spirv-dis")
+          tools = {name: output / "bin" / (name + suffix) for name in names}
+          archives = []
+          for entry in json.loads(lock.read_bytes()):
+              archive = build / (entry["name"] + "-" + entry["sha256"] + ".tar.gz")
+              assert digest(archive) == entry["sha256"]
+              archives.append(archive)
+
+          watched = [*tools.values(), *archives, build / "sources.json",
+                     build / "build/.ninja_log", output / "recipe.sha256"]
+
+          def snapshot():
+              return {p.as_posix(): [digest(p), p.stat().st_mtime_ns] for p in watched}
+
+          before = snapshot()
+          print(f"Repeat: {argv}", flush=True)
+          subprocess.run(argv, check=True)
+          assert snapshot() == before, "Repeat changed cached inputs or outputs"
+          versions = {name: command(str(path.resolve()), "--version").splitlines()[0]
+                      for name, path in tools.items()}
+          assert versions["glslangValidator"] == "Glslang Version: 11:16.7.0"
+          assert all("bae21b0eccf2959ae63addd37723403a30eb1070" in versions[name]
+                     for name in ("spirv-val", "spirv-dis"))
+          assert not command("git", "status", "--porcelain")
+          report.update(clean_exit=0, repeat_exit=0, versions=versions, files=before)
+          evidence = json.dumps(report, indent=2)
+          print(evidence)
+          (Path(os.environ["RUNNER_TEMP"]) / f"shader-{host}.json").write_text(evidence + "\n", encoding="utf-8")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shader-${{ matrix.host }}
+          path: ${{ runner.temp }}/shader-${{ matrix.host }}.json
+          if-no-files-found: error
+          retention-days: 7
