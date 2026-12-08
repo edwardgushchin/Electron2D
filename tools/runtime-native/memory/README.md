@@ -1,6 +1,6 @@
 # Linux x64 managed memory profile
 
-The opt-in Linux x64 package profile uses .NET 10.0.15 allocation hooks and the
+The opt-in Linux x64 package profile uses .NET 10.0.16 allocation hooks and the
 same native ledger as the packaged Electron2D engine. Both modes require
 workstation GC with concurrent collection disabled. CoreCLR uses a
 framework-dependent deployment with a source-built runtime and startup profiler.
@@ -10,11 +10,11 @@ dynamic native linkage. Stock .NET supports the native-only snapshot.
 ## Build the runtime inputs
 
 Use a Linux x64 host with the .NET SDK containing Microsoft.NETCore.App
-10.0.15, Python 3, Clang/LLVM, CMake, Ninja, patchelf and the .NET runtime's
+10.0.16, Python 3, Clang/LLVM, CMake, Ninja, patchelf and the .NET runtime's
 native prerequisites. Use absolute paths and an owned temporary location with
-several GiB available. Download the [v10.0.15 runtime source archive](https://codeload.github.com/dotnet/runtime/tar.gz/refs/tags/v10.0.15).
+several GiB available. Download the [v10.0.16 runtime source archive](https://codeload.github.com/dotnet/runtime/tar.gz/refs/tags/v10.0.16).
 The build checks the archive SHA-256
-`d3ff0e8ce439b9c028b5e87ed0ec997c88e392b617e01887d9d101e8b9290a1b`
+`314c0ee671b40c6eaf6c04e299164a5e35a8c8bf00ef1d67afef334859c9d172`
 and the preimage of every patched source file.
 
 Build, stage and pack the complete engine and Linux platform packages using
@@ -37,14 +37,22 @@ bash tools/runtime-native/memory/build.sh aot "$runtime_archive" "$sdk" "$profil
 E2D_MEMORY_NATIVE="$engine" bash tools/runtime-native/memory/build.sh clr "$runtime_archive" "$sdk" "$profile"
 ```
 
-The pinned archive declares `PatchVersion=13` in `eng/Versions.props`.
-Its source-built CoreLib reports `.NET 10.0.13-dev`. The CoreCLR launcher
-selects the instrumented framework in the `10.0.15` directory.
+The source archive is the dotnet/runtime tag `v10.0.16` at commit
+`e90aefe1c96f1632dd6892fb72fc179ef60d64a6`. It declares `PatchVersion=16`.
+The producer uses the build SDK pinned by the source checkout
+(`10.0.115`); the SDK chosen above supplies the stock 10.0.16 framework
+files and host for the instrumented deployment. The CoreCLR launcher
+selects the instrumented framework in the `10.0.16` directory.
+
+The CoreCLR producer keeps the upstream build-task restore for
+`Crossgen2Tasks` and `installer.tasks`. Their NuGet tooling references use
+`PackageDownloadAndReference`, which skips restoring the dependency closure.
+A clean `clr.corelib` restore succeeds with neither task resolving PKCS.
 
 ## Publish and run
 
-Use an isolated NuGet package cache. Select an SDK with .NET 10.0.15 runtime
-and ILCompiler packs, such as SDK 10.0.115. Set
+Use an isolated NuGet package cache. Select an SDK with .NET 10.0.16 runtime
+and ILCompiler packs, such as [SDK 10.0.405](https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.405/dotnet-sdk-10.0.405-linux-x64.tar.gz). Set
 `ConcurrentGarbageCollection=false` and use workstation GC. Place the outputs
 in separate directories. On WSL, run NativeAOT publish through the
 [shared build slot](../../native/README.md#wsl-build-slot).
@@ -59,10 +67,10 @@ for mode in clr aot; do
     publish_aot=false
     self_contained=false
   fi
-  dotnet publish "$project" -c Release -r linux-x64 --disable-build-servers \
+  python3 -B tools/native/wsl_build.py -- "$sdk/dotnet" publish "$project" -c Release -r linux-x64 --disable-build-servers \
     --source "$feed" --source https://api.nuget.org/v3/index.json \
     -p:MemoryCheckPackageVersion="$version" -p:MemoryCheckNativePackageVersion="$version" \
-    -p:Electron2DMemoryProfile="$profile" -p:RuntimeFrameworkVersion=10.0.15 \
+    -p:Electron2DMemoryProfile="$profile" -p:RuntimeFrameworkVersion=10.0.16 \
     -p:PublishAot="$publish_aot" --self-contained "$self_contained" \
     --artifacts-path "$profile/obj-$mode" -o "$profile/app-$mode"
 done
@@ -70,7 +78,7 @@ done
 bash "$profile/app-clr/Electron2D.MemoryProfile.sh" clr "$profile" "$profile/app-clr/NativeMemory.SharedHost.dll"
 bash "$profile/app-aot/Electron2D.MemoryProfile.sh" aot "$profile" "$profile/app-aot/NativeMemory.SharedHost"
 LD_LIBRARY_PATH="$profile/app-clr/runtimes/linux-x64/native" \
-  dotnet "$profile/app-clr/NativeMemory.SharedHost.dll" --native-only
+  "$sdk/dotnet" "$profile/app-clr/NativeMemory.SharedHost.dll" --native-only
 ```
 
 The launcher puts the application package's native directory first during

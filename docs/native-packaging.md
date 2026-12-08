@@ -316,7 +316,7 @@ dotnet pack tools/native/Native.csproj -c Release -o bin/native-feed -p:NativePa
 A desktop consumer selects only its own platform package. `python3 -B tools/native/test_consumer.py bin/native-feed linux-x64` exercises the managed package and Linux platform package with native compilers blocked; use the matching RID and package on another desktop host. Package production/CI may use a local feed, but ordinary game installation uses NuGet and has no manual feed setup.
 
 The [managed memory profile](../tools/runtime-native/memory/README.md) adds
-pinned .NET 10.0.15 runtime inputs for Linux x64 package consumers. It uses
+pinned .NET 10.0.16 runtime inputs for Linux x64 package consumers. It uses
 workstation GC with concurrent collection disabled. The application selects
 those inputs explicitly when publishing, and its launcher loads the engine
 module from the published package layout.

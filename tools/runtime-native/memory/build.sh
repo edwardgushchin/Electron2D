@@ -14,7 +14,7 @@ output=$(realpath -m "$4")
 repo=$(cd "$(dirname "$0")/../../.." && pwd)
 probe="$repo/tools/physics"
 slot="$repo/tools/native/wsl_build.py"
-version=10.0.15
+version=10.0.16
 sdk_runtime="$sdk/shared/Microsoft.NETCore.App/$version"
 
 if [[ ! -x "$sdk/dotnet" || ! -d "$sdk_runtime" ]]; then
@@ -39,7 +39,7 @@ if [[ -e "$output/$mode" ]]; then
     exit 2
 fi
 
-printf '%s  %s\n' d3ff0e8ce439b9c028b5e87ed0ec997c88e392b617e01887d9d101e8b9290a1b "$archive" | sha256sum --check
+printf '%s  %s\n' 314c0ee671b40c6eaf6c04e299164a5e35a8c8bf00ef1d67afef334859c9d172 "$archive" | sha256sum --check
 mkdir -p "$output"
 work=$(mktemp -d "${TMPDIR:-/var/tmp}/e2d-managed-memory-XXXXXX")
 trap 'rm -rf -- "$work"' EXIT
@@ -68,20 +68,6 @@ else
     python3 -B "$slot" -- bash "$runtime/src/coreclr/build-runtime.sh" -release -arch x64 -component coreclr \
         -numproc 1 -skipgenerateversion -ninja -cmakeargs "$flags -DE2D_MEMORY_PRODUCER=$producer"
     python3 -B "$slot" -- cmake --build "$native" --target clrjit --parallel 1
-    # The pinned upstream build tasks resolve an older transitive PKCS package.
-    python3 - "$runtime" <<'PY'
-from pathlib import Path
-import sys
-
-for name in ("Crossgen2Tasks", "installer.tasks"):
-    project = Path(sys.argv[1]) / "src/tasks" / name / f"{name}.csproj"
-    original = project.read_text()
-    project.write_text(original.replace("</Project>", """
-  <ItemGroup>
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="[9.0.21]" PrivateAssets="all" />
-  </ItemGroup>
-</Project>"""))
-PY
     use_installed_dotnet_cli=false NUGET_PACKAGES="$work/nuget" \
         python3 -B "$slot" -- bash "$runtime/build.sh" -subset clr.corelib -c Release -rc Release -m:1 \
         /p:FeatureXplatEventSource=false /p:UseSharedCompilation=false /nr:false

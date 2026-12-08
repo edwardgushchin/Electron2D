@@ -113,9 +113,9 @@ def patch(root, output, version='10.0.1'):
         'src/coreclr/nativeaot/Runtime/GCHelpers.cpp': '7c21403b38e035b712384917f198506cd15e15fbae0b18a15ea5ed7129abd226',
         'src/coreclr/nativeaot/Runtime/gcenv.ee.cpp': '34a4106345051e0c58ed1a03dc124f64c66ce6037c6bea1ea2b5fd1bcae59550',
         'src/coreclr/gc/gc.cpp': '4d92ead47fc1472ea47f4c2c0b8d9246def3f49ac427f374703d1aadfe74de8c'}
-    if version == '10.0.15':
+    if version == '10.0.16':
         pins['src/coreclr/nativeaot/Runtime/gcenv.ee.cpp'] = 'abe5ce8c438949da21562d2e04beb36767aac7a2a51806f024652017a1359a49'
-        pins['src/coreclr/gc/gc.cpp'] = 'faa9f873ec271662032fa3e0c57e1eaf9366962ddc2fbccd76d0513e2665d775'
+        pins['src/coreclr/gc/gc.cpp'] = '40aac9e18b78708e488d455a11035ebb9ee065e1443c9db1fde514b3962810cd'
     elif version != '10.0.1':
         raise ValueError('Unsupported runtime version: ' + version)
     originals = {}

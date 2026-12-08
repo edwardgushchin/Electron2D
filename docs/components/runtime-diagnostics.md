@@ -38,7 +38,7 @@ reads. The two calls are independent reads. Their `double` results can round
 byte counts above 2^53.
 
 The [Linux x64 package profile](../../tools/runtime-native/memory/README.md)
-uses .NET 10.0.15 CoreCLR or NativeAOT with workstation GC, concurrent GC
+uses .NET 10.0.16 CoreCLR or NativeAOT with workstation GC, concurrent GC
 disabled and the matching native bundle. Debug throws
 `PlatformNotSupportedException` when the runtime or bundle lacks compatible
 accounting, or `DllNotFoundException` when the bundle cannot load. Both

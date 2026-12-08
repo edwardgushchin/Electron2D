@@ -7426,7 +7426,7 @@
         "Performance::enum_value:Monitor.MEMORY_STATIC_MAX"
       ],
       "state": "Partial",
-      "reason": "ADR 0016: Debug reads current and process-lifetime peak bytes of simultaneous managed and tracked native CPU allocation from the shared OS ledger. Release returns zero. Compatible accounting requires the Linux x64 CoreCLR or NativeAOT .NET 10.0.15 profile and matching native bundle. Missing accounting fails explicitly. Other RIDs, GC modes and untracked allocation domains remain outside qualification. See docs/components/runtime-diagnostics.md#static-memory."
+      "reason": "ADR 0016: Debug reads current and process-lifetime peak bytes of simultaneous managed and tracked native CPU allocation from the shared OS ledger. Release returns zero. Compatible accounting requires the Linux x64 CoreCLR or NativeAOT .NET 10.0.16 profile and matching native bundle. Missing accounting fails explicitly. Other RIDs, GC modes and untracked allocation domains remain outside qualification. See docs/components/runtime-diagnostics.md#static-memory."
     },
     {
       "godot": [
