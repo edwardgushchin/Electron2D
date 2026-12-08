@@ -18,14 +18,14 @@ def box(left, right):
     return pen.glyph()
 
 
-def master(width, name):
+def master(width, name, family='Electron2D Variation Test'):
     font = FontBuilder(1000, isTTF=True)
     names = ['.notdef', 'space', 'A', 'left', 'right']
     font.setupGlyphOrder(names); font.setupCharacterMap({32: 'space', 65: 'A'})
     font.setupGlyf({'.notdef': TTGlyphPen(None).glyph(), 'space': TTGlyphPen(None).glyph(), 'A': box(0, width), 'left': box(0, width // 2), 'right': box(width // 2, width)})
     font.setupHorizontalMetrics({n: (width + 100, width // 2 if n == 'right' else 0) for n in names})
     font.setupHorizontalHeader(ascent=750, descent=-250)
-    font.setupNameTable({'familyName': 'Electron2D Variation Test', 'styleName': name, 'uniqueFontIdentifier': 'Electron2DVariation' + name, 'fullName': 'Electron2D Variation ' + name, 'psName': 'Electron2DVariation' + name})
+    font.setupNameTable({'familyName': family, 'styleName': name, 'uniqueFontIdentifier': 'Electron2DVariation' + name, 'fullName': 'Electron2D Variation ' + name, 'psName': 'Electron2DVariation' + name})
     font.setupOS2(sTypoAscender=750, sTypoDescender=-250, usWinAscent=750, usWinDescent=250)
     font.setupPost(); font.setupMaxp(); font.font['head'].created = font.font['head'].modified = 0
     font.font.recalcTimestamp = False
@@ -47,3 +47,10 @@ color['COLR'] = buildCOLR({'A': [('left', 0), ('right', 1)]}, version=0)
 color['CPAL'] = buildCPAL([[(1, 0, 0, 1), (0, 0, 1, 1)], [(0, 1, 0, 1), (1, 1, 0, 1)]], paletteLabels=['Primary', 'Alternate'], nameTable=color['name'])
 color.save(DEST / 'PaletteTest.ttf')
 collection = TTCollection(); collection.fonts = [master(400, 'Thin'), master(900, 'Heavy')]; collection.save(DEST / 'CollectionTest.ttc')
+
+tied = TTCollection()
+tied.fonts = [
+    master(400, 'Alpha', 'Electron2D Tied Face Test'),
+    master(900, 'Beta', 'Electron2D Tied Face Test'),
+]
+tied.save(DEST / 'TiedFacesTest.ttc')

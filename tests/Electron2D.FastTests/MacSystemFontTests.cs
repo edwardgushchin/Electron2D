@@ -1,10 +1,16 @@
 using Electron2D;
+using System.Runtime.InteropServices;
+using System.Text;
 using IOPath = System.IO.Path;
 
-internal static class MacSystemFontTests
+internal static partial class MacSystemFontTests
 {
     private const string Family = "Helvetica";
+    private const string TiedFamily = "Electron2D Tied Face Test";
     private const string MissingFamily = "Electron2D Missing CoreText Fixture 220C28A9";
+    private const string CoreText = "/System/Library/Frameworks/CoreText.framework/CoreText";
+    private const string CoreFoundation = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
+    private const uint ProcessScope = 1;
     private const int Size = 64;
     private const char FallbackCharacter = '漢';
 
@@ -41,9 +47,85 @@ internal static class MacSystemFontTests
         Check(OS.GetSystemFontPathForText(Family, "A漢", "ja-JP").SequenceEqual([regularPath, .. fallback]),
             "Mixed text lists the fixture and the fallback in coverage order.");
 
+        CheckTiedFaces();
         CheckNativeReferences(Family, expectMatch: true);
         CheckNativeReferences(MissingFamily, expectMatch: false);
         Console.WriteLine($"CoreText checks passed. TTC indices: regular={regularIndex}, bold={boldIndex}, oblique={italicIndex}. Fallback: {string.Join(", ", fallback)}");
+    }
+
+    private static unsafe void CheckTiedFaces()
+    {
+        using var fixture = typeof(MacSystemFontTests).Assembly.GetManifestResourceStream("TestFonts.TiedFacesTest.ttc")
+            ?? throw new InvalidOperationException("Missing test collection.");
+        var bytes = new byte[checked((int)fixture.Length)];
+        fixture.ReadExactly(bytes);
+
+        var directory = Directory.CreateTempSubdirectory("e2d-coretext-");
+        try
+        {
+            var path = IOPath.Combine(directory.FullName, "TiedFacesTest.ttc");
+            File.WriteAllBytes(path, bytes);
+            var pathBytes = Encoding.UTF8.GetBytes(path);
+            nint url;
+            fixed (byte* buffer = pathBytes)
+            {
+                url = CFURLCreateFromFileSystemRepresentation(0, buffer, pathBytes.Length, 0);
+            }
+            Check(url != 0, "The fixture has a valid local file URL.");
+            try
+            {
+                Check(CTFontManagerRegisterFontsForURL(url, ProcessScope, 0), "CoreText registered the TTC for the test process.");
+                try
+                {
+                    CheckTiedCollection(bytes);
+                }
+                finally
+                {
+                    Check(CTFontManagerUnregisterFontsForURL(url, ProcessScope, 0), "CoreText removed the process registration.");
+                }
+            }
+            finally
+            {
+                CFRelease(url);
+            }
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    private static void CheckTiedCollection(byte[] bytes)
+    {
+        var matches = OS.FontCatalog.Match(TiedFamily, "", "", 400, 100, false);
+        Check(matches.Length == 2 && matches[0].Path == matches[1].Path,
+            "CoreText returns both equally scored faces from the selected file.");
+        var indices = matches.Select(match => match.FaceIndex).ToArray();
+        Check(indices.Order().SequenceEqual([0, 1]), "The catalog keeps both distinct raw indices.");
+        var path = OS.GetSystemFontPath(TiedFamily);
+        Check(path == matches[0].Path && File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes),
+            "The public path still selects the registered TTC.");
+        using var source = new FontFile { Data = bytes, AllowSystemFallback = false };
+        using var selected = new SystemFont { FontNames = [TiedFamily], AllowSystemFallback = false };
+        Check(selected.GetFaceCount() == 2, "SystemFont exposes two logical faces.");
+
+        using var rawPrimary = source.FindVariation(faceIndex: indices[0]);
+        using var rawSecond = source.FindVariation(faceIndex: indices[1]);
+        using var logicalPrimary = selected.FindVariation();
+        using var logicalSecond = selected.FindVariation(faceIndex: 1);
+        var expectedPrimary = rawPrimary.GetCharSize('A', Size).X;
+        var expectedSecond = rawSecond.GetCharSize('A', Size).X;
+        Check(expectedPrimary > 0 && expectedSecond > 0 && Math.Abs(expectedSecond - expectedPrimary) > 1,
+            "The raw TTC faces differ in glyph advance.");
+        Check(selected.GetFontStyleName() == rawPrimary.GetFontStyleName()
+            && logicalPrimary.GetFontStyleName() == rawPrimary.GetFontStyleName()
+            && Math.Abs(selected.GetCharSize('A', Size).X - expectedPrimary) < .05f
+            && Math.Abs(logicalPrimary.GetCharSize('A', Size).X - expectedPrimary) < .05f,
+            "SystemFont and logical face zero preserve the first CoreText match.");
+        Check(logicalSecond.GetFontStyleName() == rawSecond.GetFontStyleName()
+            && Math.Abs(logicalSecond.GetCharSize('A', Size).X - expectedSecond) < .05f,
+            "Logical face one preserves the other raw face and its glyph advance.");
+        Console.WriteLine($"CoreText tied TTC: logical 0 -> raw {indices[0]}, logical 1 -> raw {indices[1]} (advance {expectedPrimary} / {expectedSecond}).");
     }
 
     private static int CheckFace(FontFile file, string style, int weight, bool italic)
@@ -127,4 +209,18 @@ internal static class MacSystemFontTests
     {
         if (!condition) throw new InvalidOperationException(message);
     }
+
+    [LibraryImport(CoreText)]
+    [return: MarshalAs(UnmanagedType.I1)]
+    private static partial bool CTFontManagerRegisterFontsForURL(nint url, uint scope, nint error);
+
+    [LibraryImport(CoreText)]
+    [return: MarshalAs(UnmanagedType.I1)]
+    private static partial bool CTFontManagerUnregisterFontsForURL(nint url, uint scope, nint error);
+
+    [LibraryImport(CoreFoundation)]
+    private static unsafe partial nint CFURLCreateFromFileSystemRepresentation(nint allocator, byte* path, nint length, byte isDirectory);
+
+    [LibraryImport(CoreFoundation)]
+    private static partial void CFRelease(nint value);
 }

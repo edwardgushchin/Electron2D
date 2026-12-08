@@ -2,7 +2,7 @@ namespace Electron2D;
 
 /// <summary>Resolves installed font families and styles into ordinary owned native text sources.</summary>
 /// <remarks>Unresolved names use the borrowed theme fallback. Matching and source loading are cold operations;
-/// Windows uses local DirectWrite matches. On macOS, CoreText selects the exact file and collection face.
+/// Windows uses local DirectWrite matches. On macOS, SystemFont keeps the first CoreText match as the primary face and exposes equally scored faces from the same file.
 /// Prepared shaping and raster caches use the same Font and canvas paths. Linux Type 1 matches load paired PFM/AFM metrics through the shared native source reader.
 /// Runtime source paths are not stored in resource archives.</remarks>
 public partial class SystemFont : Font
@@ -77,7 +77,13 @@ public partial class SystemFont : Font
                     if (match.ExactFace)
                     {
                         best = ScoreFace(source, match.Family);
-                        faces.Add(match.FaceIndex);
+                        foreach (var tied in matches)
+                        {
+                            if (tied.Path == match.Path && tied.FaceIndex < source.FaceCount)
+                            {
+                                faces.Add(tied.FaceIndex);
+                            }
+                        }
                     }
                     else
                     {

@@ -75,13 +75,14 @@ internal sealed partial class NativeSystemFonts
             }
 
             var faces = new Dictionary<string, Dictionary<string, int>>(StringComparer.Ordinal);
-            using var primary = FindFamily(preferredFamily, weight, stretch, italic, faces);
+            using var primary = FindFamily(preferredFamily, weight, stretch, italic, faces, out var familyMatches);
             var seed = primary.Value != 0 ? primary.Value : defaultFont.Value;
             if (seed == 0) return [];
 
-            var primaryMatch = ReadMatch(seed, faces);
+            var primaryMatch = familyMatches.Count > 0 ? familyMatches[0] : ReadMatch(seed, faces);
             if (text.Length == 0)
             {
+                if (familyMatches.Count > 0) return familyMatches.ToArray();
                 return primaryMatch is { } match ? [match] : [];
             }
 
@@ -115,8 +116,9 @@ internal sealed partial class NativeSystemFonts
             return results.ToArray();
         }
 
-        private OwnedReference FindFamily(string family, int weight, int stretch, bool italic, Dictionary<string, Dictionary<string, int>> faces)
+        private OwnedReference FindFamily(string family, int weight, int stretch, bool italic, Dictionary<string, Dictionary<string, int>> faces, out List<SystemFontMatch> matches)
         {
+            matches = [];
             using var name = CreateString(family);
             if (name.Value == 0) return default;
 
@@ -152,10 +154,18 @@ internal sealed partial class NativeSystemFonts
                 var score = Math.Abs(Trait(traits.Value, _weightKey) - weightTrait)
                     + Math.Abs(Trait(traits.Value, _widthKey) - widthTrait)
                     + (((CTFontGetSymbolicTraits(font.Value) & 1) != 0) == italic ? 0 : 2);
-                if (score >= bestScore || ReadMatch(font.Value, faces) == null) continue;
-
-                bestScore = score;
-                bestDescriptor = descriptor;
+                if (!double.IsFinite(score) || score > bestScore || ReadMatch(font.Value, faces) is not { } match) continue;
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    bestDescriptor = descriptor;
+                    matches.Clear();
+                    matches.Add(match);
+                }
+                else if (match.Path == matches[0].Path && !matches.Contains(match))
+                {
+                    matches.Add(match);
+                }
             }
 
             return bestDescriptor == 0 ? default : Own(CTFontCreateWithFontDescriptor(bestDescriptor, 12, 0));
