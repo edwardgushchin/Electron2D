@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace Electron2D;
 
-internal readonly record struct SystemFontMatch(string Path, int FaceIndex, string Family);
+internal readonly record struct SystemFontMatch(string Path, int FaceIndex, string Family, bool ExactFace = false);
 
 // Owns the optional host catalog. Discovery is cold; source owners retain prepared fallback faces.
 internal sealed partial class NativeSystemFonts
@@ -16,13 +16,19 @@ internal sealed partial class NativeSystemFonts
     private readonly object _gate = new();
     private nint _config;
     private WindowsCatalog? _windows;
+    private CoreTextCatalog? _coreText;
     private bool _initialized;
     private readonly Dictionary<(string Family, string Text, string Locale, int Weight, int Stretch, bool Italic), SystemFontMatch[]> _matches = [];
     private bool Ensure()
     {
-        if (_initialized) return _config != 0 || _windows != null;
+        if (_initialized) return _config != 0 || _windows != null || _coreText != null;
         _initialized = true;
         if (OperatingSystem.IsWindows()) { _windows = WindowsCatalog.Create(); return _windows != null; }
+        if (OperatingSystem.IsMacOS())
+        {
+            _coreText = CoreTextCatalog.Create();
+            return _coreText != null;
+        }
         if (!OperatingSystem.IsLinux() || OperatingSystem.IsAndroid()) return false;
         try { _config = FcInitLoadConfigAndFonts(); }
         catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException) { return false; }
@@ -35,6 +41,7 @@ internal sealed partial class NativeSystemFonts
         {
             if (!Ensure()) return [];
             if (_windows != null) return _windows.Names();
+            if (_coreText != null) return _coreText.Names();
             var names = new HashSet<string>(StringComparer.Ordinal); nint pattern = 0, objects = 0, fonts = 0;
             try
             {
@@ -60,10 +67,14 @@ internal sealed partial class NativeSystemFonts
             if (!Ensure()) return [];
             if (_windows != null && locale.Length == 0) locale = System.Globalization.CultureInfo.CurrentUICulture.Name;
             var key = (family, text, locale, weight, stretch, italic); if (_matches.TryGetValue(key, out var cached)) return cached;
-            if (_windows != null)
+            if (_windows != null || _coreText != null)
             {
-                var matches = _windows.Match(family, text, locale, weight, stretch, italic);
-                if (_matches.Count >= 4096) _matches.Clear(); _matches[key] = matches; return matches;
+                var matches = _coreText != null
+                    ? _coreText.Match(family, text, locale, weight, stretch, italic)
+                    : _windows!.Match(family, text, locale, weight, stretch, italic);
+                if (_matches.Count >= 4096) _matches.Clear();
+                _matches[key] = matches;
+                return matches;
             }
             nint pattern = 0, characters = 0, fonts = 0, coverage = 0;
             try
@@ -102,7 +113,7 @@ internal sealed partial class NativeSystemFonts
     private static void Require(nint value) { if (value == 0) throw new OutOfMemoryException("Font catalog allocation failed."); }
     private static void Check(int value) { if (value == 0) throw new InvalidOperationException("Font catalog rejected a request."); }
     private static void ValidateSet(FontSet set) { if (set.Count < 0 || set.Count > 65536 || set.Count > 0 && set.Fonts == 0) throw new InvalidDataException("Font catalog exceeds its budget."); }
-    ~NativeSystemFonts() { if (!Environment.HasShutdownStarted) { _windows?.Dispose(); if (_config != 0) try { FcConfigDestroy(_config); } catch { } } }
+    ~NativeSystemFonts() { if (!Environment.HasShutdownStarted) { _windows?.Dispose(); _coreText?.Dispose(); if (_config != 0) try { FcConfigDestroy(_config); } catch { } } }
     [StructLayout(LayoutKind.Sequential)] private struct FontSet { internal int Count, Capacity; internal nint Fonts; }
     private const string Library = "libfontconfig.so.1";
     [LibraryImport(Library), UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])] private static partial nint FcInitLoadConfigAndFonts();

@@ -6,7 +6,7 @@ Last updated: 2026-11-07
 
 ## Responsibilities and invariants
 
-Owns lazy optional Linux Fontconfig configuration or [Windows DirectWrite state](../../src/Servers/Text/NativeSystemFonts.Windows.cs), serialized catalog queries, copied sorted family aliases and bounded cold family/text/locale/style results. WindowsCatalog retains its factory/collection/fallback objects; its generated IAnalysisSource/AnalysisSource pins text/locale only during synchronous matching. Transient interfaces and pins retire on failure and success. Unsupported profiles do not import these providers in static mobile/browser builds.
+Owns lazy optional Linux Fontconfig configuration, [Windows DirectWrite state](../../src/Servers/Text/NativeSystemFonts.Windows.cs) or the [macOS CoreText adapter](../../src/Servers/Text/NativeSystemFonts.CoreText.cs), serialized catalog queries, copied sorted family aliases and bounded cold family/text/locale/style results. WindowsCatalog retains its factory/collection/fallback objects; its generated IAnalysisSource/AnalysisSource pins text/locale only during synchronous matching. Transient interfaces and pins retire on failure and success. Unsupported profiles do not import these providers in static mobile/browser builds.
 
 ## Verification and limits
 

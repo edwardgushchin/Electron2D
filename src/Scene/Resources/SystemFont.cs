@@ -2,8 +2,8 @@ namespace Electron2D;
 
 /// <summary>Resolves installed font families and styles into ordinary owned native text sources.</summary>
 /// <remarks>Unresolved names use the borrowed theme fallback. Matching and source loading are cold operations;
-/// Windows uses local DirectWrite matches, including collection faces and automatic Unicode fallback.
-/// prepared shaping/raster caches use the same Font and canvas paths. Linux Type 1 matches load paired PFM/AFM metrics through the shared native source reader.
+/// Windows uses local DirectWrite matches. On macOS, CoreText selects the exact file and collection face.
+/// Prepared shaping and raster caches use the same Font and canvas paths. Linux Type 1 matches load paired PFM/AFM metrics through the shared native source reader.
 /// Runtime source paths are not stored in resource archives.</remarks>
 public partial class SystemFont : Font
 {
@@ -70,12 +70,28 @@ public partial class SystemFont : Font
                 FontData? source = null;
                 try
                 {
-                    source = FontData.LoadSystemSource(match); var bytes = source.SourceBytes; var best = 0; var faces = new List<int>();
-                    for (var face = 0; face < source.FaceCount; face++)
+                    source = FontData.LoadSystemSource(match);
+                    var bytes = source.SourceBytes;
+                    var best = 0;
+                    var faces = new List<int>();
+                    if (match.ExactFace)
                     {
-                        using var candidate = new FontData(bytes, face, auxiliaryMetrics: source.SourceMetrics);
-                        var score = (candidate.FamilyName.Equals(family, StringComparison.OrdinalIgnoreCase) ? 80 : 0) + 20 - Math.Abs(candidate.FontWeight - _weight) / 50 + 20 - Math.Abs(candidate.FontStretch - _stretch) / 10 + (((candidate.FontStyle & FontStyle.Italic) != 0) == _italic ? 30 : 0);
-                        if (score > best) faces.Clear(); if (score >= best) { best = score; faces.Add(face); }
+                        best = ScoreFace(source, match.Family);
+                        faces.Add(match.FaceIndex);
+                    }
+                    else
+                    {
+                        for (var face = 0; face < source.FaceCount; face++)
+                        {
+                            using var candidate = new FontData(bytes, face, auxiliaryMetrics: source.SourceMetrics);
+                            var score = ScoreFace(candidate, family);
+                            if (score > best) faces.Clear();
+                            if (score >= best)
+                            {
+                                best = score;
+                                faces.Add(face);
+                            }
+                        }
                     }
                     if (faces.Count == 0) faces.Add(0);
                     var coordinates = new Dictionary<uint, float>();
@@ -100,6 +116,15 @@ public partial class SystemFont : Font
             ValidateFallback(theme, this, 1); _theme = theme; _sourceThemeGeneration = theme.GetContentGeneration(); theme.Changed += _sourceChanged; theme.Disposed += _sourceDisposed;
             if (theme.PrimaryData is { } data) { var created = data.CreateVariation(new(0, [], 0, Transform.Identity, 0, 0, [])); Configure(created); created.AdvertisedFaceCount = 0; OwnBackend(created); }
         }
+    }
+    private int ScoreFace(FontData candidate, string family)
+    {
+        var sameFamily = candidate.FamilyName.Equals(family, StringComparison.OrdinalIgnoreCase);
+        var italic = (candidate.FontStyle & FontStyle.Italic) != 0;
+        return (sameFamily ? 80 : 0)
+            + 20 - Math.Abs(candidate.FontWeight - _weight) / 50
+            + 20 - Math.Abs(candidate.FontStretch - _stretch) / 10
+            + (italic == _italic ? 30 : 0);
     }
     private void Configure(FontData data) { data.MultichannelSignedDistanceField = _msdf; data.MSDFPixelRange = _msdfRange; data.MSDFSize = _msdfSize; data.Antialiasing = _antialiasing; data.DisableEmbeddedBitmaps = _disableEmbeddedBitmaps; data.ForceAutohinter = _forceAutohinter; data.GenerateMIPMaps = _generateMipmaps; data.Hinting = _hinting; data.SubpixelPositioning = _subpixel; data.KeepRoundingRemainders = _remainders; data.ModulateColorGlyphs = _modulate; data.Oversampling = _oversampling; data.AllowSystemFallback = _allowSystemFallback; }
     private void Set<T>(ref T field, T value)

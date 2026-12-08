@@ -11,7 +11,7 @@ Last updated: 2026-11-07
 
 ## Description
 
-Resolves preferred installed families, weight, width and italic style to owned ordinary FreeType/HarfBuzz data. Linux discovery uses optional host Fontconfig; Windows uses local DirectWrite matches through the same retained OS service. Names and paths remain cold queries. Unavailable catalogs or unresolved sources use the borrowed ThemeDB fallback, with weak change/disposal subscriptions and independent native realization. The theme resource itself is never disposed by this font.
+Resolves preferred installed families, weight, width and italic style to owned ordinary FreeType/HarfBuzz data. Linux discovery uses optional host Fontconfig; Windows uses local DirectWrite matches. On macOS, CoreText selects the local file and exact collection face through the same retained OS service. Names and paths remain cold queries. Unavailable catalogs or unresolved sources use the borrowed ThemeDB fallback, with weak change/disposal subscriptions and independent native realization. The theme resource itself is never disposed by this font.
 
 Matching examines source collection faces, retains equally best logical indices and applies supported weight/width/italic variable axes when an exact style was not found. GetFaceCount exposes that logical selected subset; theme fallback reports zero. Font.FindVariation maps logical face indices to native source faces, preserves requested system default coordinates, and gives explicit user coordinates precedence. Invalid logical indices fail during realization. Settings changes invalidate owned data and retained variants, retire active readers safely, and notify Changed outside locks. Equal writes are silent. Resource disposal releases owned faces and subscriptions, preserving explicit borrowed fallbacks.
 
@@ -152,7 +152,7 @@ Auto initially. Existing half/quarter/threshold policy controls raster phases; u
 
 [Windows native checks](../components/system-fonts.md#windows-native-verification) compare an independent SDK catalog, style files, TTC indices, fallback order and design metrics, then verify whole fallback crops and 64 active/64 idle render intervals on Vulkan and Compatibility.
 
-CoreText providers and other missing service APIs remain exact [coverage](../coverage/classes/SystemFont.md) dependencies. Native allocator counts, foreign/device/editor and owner acceptance remain unverified. Unsupported provider profiles use the documented theme behavior; they do not claim native installed discovery. [ADR 0046](../decisions/rendering.md#adr-0046) and [ADR 0095](../decisions/singleton-services.md#adr-0095) own resource/native and retained static service boundaries.
+Remaining platform providers and service APIs remain exact [coverage](../coverage/classes/SystemFont.md) dependencies. Native allocator counts, foreign/device/editor and owner acceptance remain unverified. Unsupported provider profiles use the documented theme behavior; they do not claim native installed discovery. [ADR 0046](../decisions/rendering.md#adr-0046) and [ADR 0095](../decisions/singleton-services.md#adr-0095) own resource/native and retained static service boundaries.
 
 ## Native strike, autohinter and MIP policy
 

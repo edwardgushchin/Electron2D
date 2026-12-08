@@ -4,7 +4,7 @@ Last updated: 2026-11-07
 
 ## Scope and ownership
 
-[SystemFont](../classes/SystemFont.md) connects installed family/style/collection/variable matching to ordinary Font text consumers. [OS](../classes/OS.md) statically exposes GetSystemFonts, GetSystemFontPath and GetSystemFontPathForText through its permanent retained object. Internal [NativeSystemFonts](../classes/NativeSystemFonts.md) owns optional Linux Fontconfig or Windows DirectWrite catalog state and a bounded cold request cache; [SystemFontMatch](../classes/SystemFontMatch.md) carries source path/native face/family. The runtime does not install fonts, change font preferences or invoke a shell font command.
+[SystemFont](../classes/SystemFont.md) connects installed family/style/collection/variable matching to ordinary Font text consumers. [OS](../classes/OS.md) statically exposes GetSystemFonts, GetSystemFontPath and GetSystemFontPathForText through its permanent retained object. Internal [NativeSystemFonts](../classes/NativeSystemFonts.md) owns optional Linux Fontconfig, Windows DirectWrite or macOS CoreText catalog state and a bounded cold request cache; [SystemFontMatch](../classes/SystemFontMatch.md) carries source path/native face/family. The runtime does not install fonts, change font preferences or invoke a shell font command.
 
 ## Runtime flow
 
@@ -24,7 +24,7 @@ Cold source/callback requests allocate. Prepared scalar/cluster lookups, cached 
 
 Ten typed SystemFont preferences and FontFile's fallback permission are stored with the existing resource schemas. Duplication reconstructs owned native state; fresh-process archives rematch their host instead of persisting machine-specific font paths. Tests isolate Fontconfig via child-only FONTCONFIG_FILE and temporary fixture/cache directories, preserving the workstation catalog. Separate variable and collection catalogs avoid ambiguous fixture styles; empty catalogs verify theme fallback and replacement.
 
-SystemFontTests checks real native matches, variable glyph advance changes, tied logical faces, explicit coordinates, active retirement, copied arrays, invalid queries, silent equal setters, inherited policy behavior and prepared measurement. Current Linux GPU/compatibility capture verifies canvas/Label/RichTextLabel and a distinct automatic Arabic source, with 64 prepared render intervals per backend at zero managed bytes. The Windows profile below uses the same native text/render owners. Native allocators, other platforms, physical/editor and owner acceptance remain separate; CoreText and target delivery gates remain per coverage row.
+SystemFontTests checks real native matches, variable glyph advance changes, tied logical faces, explicit coordinates, active retirement, copied arrays, invalid queries, silent equal setters, inherited policy behavior and prepared measurement. Current Linux GPU/compatibility capture verifies canvas/Label/RichTextLabel and a distinct automatic Arabic source, with 64 prepared render intervals per backend at zero managed bytes. The Windows profile below uses the same native text/render owners. Native allocators, other platforms, physical/editor and owner acceptance remain separate; Target delivery gates remain per coverage row.
 
 ## Windows native verification
 
@@ -41,3 +41,15 @@ Primary matching sources: [Fontconfig manual](https://fontconfig.pages.freedeskt
 ## Native raster preferences
 
 DisableEmbeddedBitmaps, ForceAutohinter and GenerateMIPMaps apply to installed matches, independent theme-source realization, FontVariation and owned automatic fallback. Preference changes retire active old data safely, notify outside locks and remain in typed copy/archive state. Actual flags select mono/color native strikes and automatic hinting; generated glyph images carry complete MIP chains. The text component records backend and native pixel verification limits.
+
+## macOS native verification
+
+CoreText enumerates installed family names and matches family and style descriptors. An unknown nonempty family has no style path. Text queries use the selected face's Unicode coverage and let CoreText select fallback faces for missing text elements with the requested language. The adapter accepts a local file when its PostScript name identifies an unambiguous face through the shared font reader. SystemFont preserves that native index when it opens the source.
+
+The [macOS system font profile](../../tests/Electron2D.FastTests/MacSystemFontTests.cs) checks regular, bold and oblique faces in the installed Helvetica TTC against the file's style and glyph advance data. It checks primary-only text, a missing Japanese glyph and mixed text, and requires a distinct readable fallback containing the glyph. The adapter's native reference probe checks acquisitions and releases before both a successful return and a missing-family early return. The [macOS runtime verification workflow](../../.github/workflows/macos-runtime-verification.yml) records the checkout SHA, macOS version, architecture and outcome.
+
+```sh
+dotnet run --project tests/Electron2D.FastTests -c Release -p:Electron2DBuildNativeFromSource=true -- --macos-system-fonts
+```
+
+The profile covers catalog queries and face realization without a display. It leaves macOS rendering, allocation totals, package qualification and other Apple targets to their respective verification profiles.

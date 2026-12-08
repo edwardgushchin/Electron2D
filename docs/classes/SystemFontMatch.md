@@ -6,7 +6,7 @@ Last updated: 2026-11-07
 
 ## Responsibilities and invariants
 
-Internal immutable typed source selection: file path, native collection/named face index and family. It is discovery metadata, never a stored game-facing resource or native handle.
+Internal immutable typed source selection: file path, native collection/named face index and family. The macOS match marks its collection index as authoritative for source realization. It is discovery metadata, never a stored game-facing resource or native handle.
 
 ## Verification and limits
 

@@ -1,3 +1,9 @@
+if (args is ["--macos-system-fonts"])
+{
+    MacSystemFontTests.Run();
+    return;
+}
+
 if (args.Contains("--macos-trash"))
 {
     MacTrashTests.Run();

@@ -34,6 +34,8 @@ internal sealed unsafe partial class NativeFontPrecision
         }
         CheckFT(FTPaletteSelect(_face, 0, out _));
     }
+    internal string PostScriptName => SFNTName(6);
+
     private string SFNTName(ushort id)
     {
         var count = FTGetSFNTNameCount(_face);
